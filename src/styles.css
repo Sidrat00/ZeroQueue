@@ -539,3 +539,5 @@ body{background:linear-gradient(180deg,#121416 0%,#1d252c 22%,#3f505d 45%,#6c7f8
 .intro-sub{font-size:7.5px;white-space:nowrap;text-align:center}
 .intro-paper{height:200px;padding:0 8px}
 .intro-sub{letter-spacing:.08em;font-size:7px}
+/* printed page uses the main wordmark */
+.intro-word{font-family:'Unbounded',sans-serif;font-style:normal;font-weight:600;font-size:21px;letter-spacing:-.01em;transform:none;background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#0A0A0A;filter:none}
