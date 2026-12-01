@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY } from './store'
-import { APP_NAME, OTP_DEMO, TAGLINE } from './config'
+import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText } from './ai'
 import { cleanScan, samplePhoto } from './scan'
@@ -32,7 +32,7 @@ export default function Customer() {
   }, [])
   const [banner, setBanner] = useJobWatcher(mine, describe)
 
-  if (!user) return <Phone banner={sms && { title: 'Messages · now', text: `Your ${APP_NAME} code is ${sms}. Don't share it with anyone.`, icon: 'msg', color: '#34c759' }}><Login /></Phone>
+  if (!user) return <Phone banner={sms && { title: 'Messages · now', text: `Demo SMS: your ${APP_NAME} code is ${sms}. Don't share it with anyone.`, icon: 'msg', color: '#34c759' }}><Login /></Phone>
 
   const openBanner = () => { if (banner?.jobId) { setTab('home'); setStack([{ s: 'home' }, { s: 'job', id: banner.jobId }]) } setBanner(null) }
   const nav = [['home', 'home', 'Home'], ['map', 'map', 'Shops'], ['files', 'folder', 'Files'], ['history', 'receipt', 'History']]
@@ -63,9 +63,14 @@ function Login() {
   const [err, setErr] = useState('')
   const refs = [useRef(), useRef(), useRef(), useRef()]
   const valid = name.trim().length > 1 && phone.replace(/\D/g, '').length === 11
-  const send = () => { setState({ sms: OTP_DEMO + ' ' }); setTimeout(() => setState({ sms: OTP_DEMO }), 30); setStep('otp'); setTimeout(() => refs[0].current?.focus(), 100) }
+  const [otp, setOtp] = useState('')
+  const send = () => {
+    const c = String(1000 + Math.floor(Math.random() * 9000))
+    setOtp(c); setCode(['', '', '', '']); setErr(''); setState({ sms: null }); setTimeout(() => setState({ sms: c }), 30)
+    setStep('otp'); setTimeout(() => refs[0].current?.focus(), 100)
+  }
   const verify = (c = code) => {
-    if (c.join('') !== OTP_DEMO) { setErr('That code is not right. Check the SMS and try again.'); return }
+    if (c.join('') !== otp) { setErr('That code is not right. Check the SMS and try again.'); return }
     const first = name.trim().split(' ')[0]
     const t = now()
     const past = [
@@ -91,7 +96,7 @@ function Login() {
           <label className="field"><span>Your name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
           <label className="field"><span>Phone number</span><input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
           <button className="btn" disabled={!valid} onClick={send}>Send SMS code</button>
-          <p className="tiny muted" style={{ marginTop: 14, textAlign: 'center' }}>Demo: no real SMS is sent. The code appears as a notification.</p>
+          <p className="tiny muted" style={{ marginTop: 14, textAlign: 'center' }}>Demo: no real SMS is sent. A random code appears as a notification.</p>
         </>
       ) : (
         <>
@@ -101,7 +106,9 @@ function Login() {
             {code.map((c, i) => <input key={i} ref={refs[i]} value={c} inputMode="numeric" onChange={(e) => type(i, e.target.value)} onKeyDown={(e) => e.key === 'Backspace' && !c && i && refs[i - 1].current?.focus()} />)}
           </div>
           {err && <Alert tone="red">{err}</Alert>}
-          <button className="btn" onClick={() => { const c = OTP_DEMO.split(''); setCode(c); verify(c) }}>Use code from SMS</button>
+          <Alert tone="blue" icon="msg">Demo: no real SMS is sent. Your code this time is <b>{otp}</b>. A new random code is made every time you tap Send.</Alert>
+          <button className="btn" onClick={() => { const c = otp.split(''); setCode(c); verify(c) }}>Use code from SMS</button>
+          <button className="btn ghost" style={{ marginTop: 8 }} onClick={send}>Send a new code</button>
           <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setStep('phone')}>Change number</button>
         </>
       )}

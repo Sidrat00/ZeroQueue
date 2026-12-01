@@ -19,7 +19,7 @@ Customers send files to photocopy shops over WhatsApp or Gmail. The shopkeeper s
 The page shows two phones side by side, sharing live data. On a phone screen you can switch between them.
 
 **Customer app**
-- Passwordless sign-up with an SMS code (simulated)
+- Passwordless sign-up with an SMS code (simulated: a new random 4-digit code is shown on screen each time)
 - Upload a PDF, Word, PowerPoint or image file, or try a bundled sample
 - **AI check** that counts pages exactly, finds the pages that really have colour, flags blank pages and content near the edge, and warns about low resolution
 - **AI naming** that turns `scan_0042.pdf` into “Certificate of Achievement” and sorts it into a folder
