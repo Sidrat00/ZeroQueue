@@ -367,3 +367,29 @@ body{background:radial-gradient(900px 520px at 85% -10%,rgba(189,224,255,.22) 0,
 .appbar h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .price-big,.kpi .v,.qline.total{font-family:Inter,sans-serif;font-weight:800;letter-spacing:-.02em}
 .shopapp .pill.blue{background:#fff}
+
+/* ===== Final: light-blue page, warm yellow + garnet inside the apps ===== */
+:root{ --sky:#BDE0FF; --peach:#F5EFC6; --peach-2:#f8f1cf; --peach-3:#fffbea; --line:#eadfb6; --muted:#7a6457 }
+body{background:radial-gradient(900px 520px at 85% -10%,rgba(255,255,255,.55) 0,transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(255,255,255,.35) 0,transparent 60%),var(--sky);color:var(--sap)}
+.logo{color:var(--sap)}
+.logo-mark{background:var(--sap);color:var(--sky)}
+.tagline{color:#6e0a1d;opacity:.8}
+.seg{background:rgba(255,255,255,.45);border-color:rgba(81,0,14,.25)}
+.seg button{color:var(--sap)}
+.seg button.on{background:var(--sap);color:var(--peach)}
+.tool-btn{color:var(--sap);border-color:rgba(81,0,14,.35)}
+.tool-btn:hover{background:rgba(255,255,255,.4);border-color:var(--sap)}
+.col-label{color:var(--sap)}
+.dot{background:var(--sap)}.dot.shop{box-shadow:inset 0 0 0 2px var(--sap)}
+.guide{background:var(--sap);color:var(--peach)}
+.guide p.sub,.guide .facts{color:rgba(245,239,198,.8)}
+.step{border-top-color:rgba(245,239,198,.2);color:rgba(245,239,198,.85)}
+.step b{color:var(--peach)}
+.step .n{border-color:rgba(245,239,198,.45);color:var(--peach)}
+.step.done .n{background:var(--peach);border-color:var(--peach);color:var(--sap)}
+.guide .facts{border-top-color:rgba(245,239,198,.2)}
+.foot{color:#6e0a1d}.foot a{color:var(--sap)}
+.phone{box-shadow:0 40px 80px -30px rgba(81,0,14,.45),0 0 0 1.5px rgba(81,0,14,.25),inset 0 0 0 2px #3a0b14}
+.shopapp .screen{background:var(--peach-2)}
+.shopapp .pill.blue{background:#fff}
+.step.done{color:var(--peach)}
