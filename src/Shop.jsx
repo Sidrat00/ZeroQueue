@@ -2,12 +2,13 @@ import { useCallback, useMemo, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, taka, fmtTime, maskPhone, fileGone, SHOP_ID } from './store'
 import { Phone, AppBar, I, Pill, Alert, Chips, Thumb, Switch, useJobWatcher, Countdown } from './ui'
 import { settingsText } from './ai'
+import { useT, useLang, setLang, bnNum } from './i18n'
 
 const SHOP_STATUS = {
   sent: ['New: check and send summary', 'amber'], summary: ['Waiting for customer OK', 'blue'], undone: ['Sent back to customer', 'red'],
   approved: ['Customer OK: print now', 'green'], printed: ['Printed: take payment', 'amber'], paid: ['Paid', 'gray'], cancelled: ['Cancelled', 'gray'],
 }
-const ShopPill = ({ s }) => <span className={'pill ' + SHOP_STATUS[s][1]}>{SHOP_STATUS[s][0]}</span>
+const ShopPill = ({ s }) => { const t = useT('shop'); return <span className={'pill ' + SHOP_STATUS[s][1]}>{t(SHOP_STATUS[s][0])}</span> }
 
 export default function Shop() {
   const jobs = useStore((s) => s.jobs)
@@ -24,33 +25,38 @@ export default function Shop() {
   }, [])
   const [banner, setBanner] = useJobWatcher(mine, describe)
   const needs = mine.filter((j) => ['sent', 'approved'].includes(j.status) || (j.status === 'printed' && j.paymentChoice)).length
-  const nav = [['queue', 'queue', 'Queue'], ['ledger', 'ledger', 'Ledger'], ['settings', 'gear', 'Shop']]
+  const t = useT('shop')
+  const nav = [['queue', 'queue', 'Queue'], ['ledger', 'ledger', 'Ledger'], ['settings', 'gear', 'Shop'], ['profile', 'user', 'Profile']]
+  const openJob = open && mine.find((j) => j.id === open)
+  const focus = openJob?.status === 'approved' // print view: only this file on screen
   return (
-    <Phone shop banner={banner} onBanner={() => { if (banner?.jobId) { setTab('queue'); setOpen(banner.jobId) } setBanner(null) }}>
-      {open ? <JobDetail id={open} onBack={() => setOpen(null)} /> : tab === 'queue' ? <Queue onOpen={setOpen} /> : tab === 'ledger' ? <Ledger /> : <Settings />}
-      <div className="nav">
+    <Phone shop banner={focus ? null : banner} onBanner={() => { if (banner?.jobId) { setTab('queue'); setOpen(banner.jobId) } setBanner(null) }}>
+      {open ? <JobDetail id={open} onBack={() => setOpen(null)} /> : tab === 'queue' ? <Queue onOpen={setOpen} /> : tab === 'ledger' ? <Ledger /> : tab === 'profile' ? <ShopProfile /> : <Settings />}
+      {!focus && <div className="nav">
         {nav.map(([k, ic, l]) => (
           <button key={k} className={tab === k && !open ? 'on' : ''} onClick={() => { setTab(k); setOpen(null) }}>
-            <I n={ic} s={22} />{l}{k === 'queue' && needs > 0 && <span className="badge-dot">{needs}</span>}
+            <I n={ic} s={22} />{t(l)}{k === 'queue' && needs > 0 && <span className="badge-dot">{needs}</span>}
           </button>
         ))}
-      </div>
+      </div>}
     </Phone>
   )
 }
 
 function ShopHeader({ title }) {
   const shop = useStore((s) => s.shops.find((x) => x.id === SHOP_ID))
+  const t = useT('shop')
   const toggle = () => setState((s) => ({ shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, open: !x.open } : x)) }))
   return (
     <AppBar>
-      <div className="shop-head"><small>{shop.name}</small><h2 style={{ fontSize: 20 }}>{title}</h2></div>
-      <div className="duty"><Switch on={shop.open} onClick={toggle} />{shop.open ? 'On duty' : 'Off duty'}</div>
+      <div className="shop-head"><small>{shop.name}</small><h2 style={{ fontSize: 20 }}>{t(title)}</h2></div>
+      <div className="duty"><Switch on={shop.open} onClick={toggle} />{shop.open ? t('On duty') : t('Off duty')}</div>
     </AppBar>
   )
 }
 
 function Queue({ onOpen }) {
+  const t = useT('shop')
   const jobs = useStore((s) => s.jobs)
   const today = jobs.filter((j) => j.shopId === SHOP_ID && !j.archived).sort((a, b) => b.createdAt - a.createdAt)
   const action = today.filter((j) => ['sent', 'approved', 'printed'].includes(j.status))
@@ -70,13 +76,13 @@ function Queue({ onOpen }) {
     <>
       <ShopHeader title="Today's queue" />
       <div className="body" style={{ paddingTop: 12 }}>
-        {action.length > 0 && <div className="section-t" style={{ marginTop: 0 }}>Needs you · {action.length}</div>}
+        {action.length > 0 && <div className="section-t" style={{ marginTop: 0 }}>{t('Needs you')} · {action.length}</div>}
         {action.map(Row)}
-        {waiting.length > 0 && <div className="section-t">Waiting for customer</div>}
+        {waiting.length > 0 && <div className="section-t">{t('Waiting for customer')}</div>}
         {waiting.map(Row)}
-        {done.length > 0 && <div className="section-t">Done today</div>}
+        {done.length > 0 && <div className="section-t">{t('Done today')}</div>}
         {done.map(Row)}
-        {!today.length && <div className="empty">No jobs yet today.</div>}
+        {!today.length && <div className="empty">{t('No jobs yet today.')}</div>}
       </div>
     </>
   )
@@ -91,6 +97,7 @@ function JobDetail({ id, onBack }) {
   const [reason, setReason] = useState(REASONS[0])
   const [printing, setPrinting] = useState(false)
   const [picked, setMethod] = useState(null)
+  const t = useT('shop')
   if (!job) return null
   const method = picked || job.paymentChoice || null
   const gone = fileGone(job)
@@ -102,6 +109,7 @@ function JobDetail({ id, onBack }) {
       setPrinting(false)
     }, 2600)
   }
+  if (job.status === 'approved') return <PrintView job={job} shop={shop} printing={printing} onPrint={print} onBack={onBack} />
   return (
     <>
       <AppBar onBack={onBack}>
@@ -128,8 +136,8 @@ function JobDetail({ id, onBack }) {
 
         {job.status === 'sent' && !undo && (
           <>
-            <button className="btn shop" onClick={() => updateJob(job.id, { status: 'summary' }, 'Shop sent the summary')}><I n="send" s={17} /> Send summary to customer</button>
-            <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setUndo(true)}><I n="undo" s={17} /> Undo, something's wrong</button>
+            <button className="btn shop" onClick={() => updateJob(job.id, { status: 'summary' }, 'Shop sent the summary')}><I n="send" s={17} /> {t('Send summary to customer')}</button>
+            <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setUndo(true)}><I n="undo" s={17} /> {t("Undo, something's wrong")}</button>
           </>
         )}
         {undo && (
@@ -164,7 +172,7 @@ function JobDetail({ id, onBack }) {
             {job.paymentChoice === 'cash' && <Alert tone="blue" icon="info">Customer will pay cash at the counter.</Alert>}
             {!job.paymentChoice && <p className="small muted" style={{ marginBottom: 8 }}>The customer hasn't picked a payment method yet. You can still take cash.</p>}
             <Chips value={method} onChange={setMethod} options={[['cash', 'Cash'], ['bkash', 'bKash']]} />
-            <button className="btn shop" style={{ marginTop: 10 }} disabled={!method} onClick={() => updateJob(job.id, { status: 'paid', paidAt: now(), payment: method }, `Payment confirmed (${method === 'bkash' ? 'bKash' : 'cash'}) and saved to ledger`)}>Confirm payment</button>
+            <button className="btn shop" style={{ marginTop: 10 }} disabled={!method} onClick={() => updateJob(job.id, { status: 'paid', paidAt: now(), payment: method }, `Payment confirmed (${method === 'bkash' ? 'bKash' : 'cash'}) and saved to ledger`)}>{t('Confirm payment')}</button>
           </div>
         )}
         {job.status === 'paid' && (
@@ -174,7 +182,7 @@ function JobDetail({ id, onBack }) {
             </div>
           </div>
         )}
-        <div className="section-t">Timeline</div>
+        <div className="section-t">{t('Timeline')}</div>
         <div className="timeline">{job.log.map((l, i) => <div className="tl" key={i}><b>{fmtTime(l.t)}</b> · {l.label}</div>)}</div>
       </div>
     </>
@@ -182,6 +190,7 @@ function JobDetail({ id, onBack }) {
 }
 
 function Ledger() {
+  const t = useT('shop')
   const jobs = useStore((s) => s.jobs)
   const days = useStore((s) => s.closedDays)
   const paid = jobs.filter((j) => j.shopId === SHOP_ID && j.status === 'paid' && !j.archived).sort((a, b) => b.paidAt - a.paidAt)
@@ -201,11 +210,11 @@ function Ledger() {
         <div className="card" style={{ background: 'var(--shop)', color: 'var(--peach)' }}>
           <div className="small" style={{ opacity: 0.75 }}>{new Date(now()).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</div>
           <div className="price-big">{taka(cash + bkash)}</div>
-          <div className="small" style={{ opacity: 0.75 }}>earned today, recorded automatically</div>
+          <div className="small" style={{ opacity: 0.75 }}>{t('earned today, recorded automatically')}</div>
         </div>
         <div className="kpis">
-          <div className="kpi"><div className="v">{paid.length}</div><div className="l">Jobs</div></div>
-          <div className="kpi"><div className="v">{taka(cash)}</div><div className="l">Cash</div></div>
+          <div className="kpi"><div className="v">{paid.length}</div><div className="l">{t('Jobs')}</div></div>
+          <div className="kpi"><div className="v">{taka(cash)}</div><div className="l">{t('Cash')}</div></div>
           <div className="kpi"><div className="v" style={{ color: '#e2136e' }}>{taka(bkash)}</div><div className="l">bKash</div></div>
         </div>
         {paid.map((j) => (
@@ -216,9 +225,9 @@ function Ledger() {
             </div>
           </div>
         ))}
-        {!paid.length && <div className="empty">No payments yet today.</div>}
-        <button className="btn ghost" style={{ margin: '6px 0 4px' }} disabled={!paid.length} onClick={close}>End the day and save</button>
-        <div className="section-t">Past days</div>
+        {!paid.length && <div className="empty">{t('No payments yet today.')}</div>}
+        <button className="btn ghost" style={{ margin: '6px 0 4px' }} disabled={!paid.length} onClick={close}>{t('End the day and save')}</button>
+        <div className="section-t">{t('Past days')}</div>
         {days.map((d, i) => (
           <div key={i} className="list-item">
             <div className="grow"><div className="bold small">{new Date(d.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</div><div className="tiny muted">{d.jobs} jobs · cash {taka(d.cash)} · bKash {taka(d.bkash)}</div></div>
@@ -231,6 +240,7 @@ function Ledger() {
 }
 
 function Settings() {
+  const t = useT('shop')
   const shop = useStore((s) => s.shops.find((x) => x.id === SHOP_ID))
   const upd = (patch) => setState((s) => ({ shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, ...patch } : x)) }))
   const rate = (k, v) => upd({ rates: { ...shop.rates, [k]: Math.max(0, +v || 0) } })
@@ -243,7 +253,7 @@ function Settings() {
           <div className="row"><span style={{ color: 'var(--shop)' }}><I n="printer" /></span><div className="grow"><div className="bold small">{shop.printer}</div><div className="tiny muted">No PC needed. This phone sends jobs over Wi-Fi.</div></div><Pill tone="green">Ready</Pill></div>
         </div>
         <div className="card">
-          <h4>Price list</h4>
+          <h4>{t('Price list')}</h4>
           <p className="tiny muted" style={{ marginBottom: 8 }}>Set once. Every quote uses these rates. Try changing one and get a new quote on the customer phone.</p>
           {R.map(([k, l]) => (
             <div key={k} className="between" style={{ padding: '5px 0' }}>
@@ -253,11 +263,85 @@ function Settings() {
           ))}
         </div>
         <div className="card">
-          <h4>Shop details</h4>
+          <h4>{t('Shop details')}</h4>
           <dl className="kv"><dt>Address</dt><dd>{shop.address}</dd><dt>Phone</dt><dd>{shop.phone}</dd><dt>bKash</dt><dd>{shop.bkash}</dd><dt>Rating</dt><dd>★ {shop.rating} ({shop.ratings})</dd></dl>
         </div>
         <div className="card flat">
           <div className="row top"><span style={{ color: 'var(--shop)' }}><I n="lock" s={18} /></span><p className="small muted">Customer files delete automatically 24 hours after printing, or sooner if the customer deletes them. You only keep receipts. Customers appear with a hidden number, like “Nafisa ••• 217”.</p></div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function PrintView({ job, shop, printing, onPrint, onBack }) {
+  const t = useT('shop')
+  const gone = fileGone(job)
+  return (
+    <>
+      <AppBar onBack={printing ? undefined : onBack}>
+        <div className="shop-head"><small>Job #{job.code} · {job.customer.name} {maskPhone(job.customer.phone)}</small><h2 style={{ fontSize: 20 }}>{t('Print view')}</h2></div>
+      </AppBar>
+      <div className="body print-focus" style={{ paddingTop: 12 }}>
+        <div className="pf-note"><I n="lock" s={15} /> {t('Only this file is open. Other customers’ files stay hidden until you finish.')}</div>
+        <div className="pf-sheet">
+          <Thumb src={job.file.thumb} gone={gone} lg />
+          <div className="pf-name">{job.file.name}</div>
+          <div className="small muted">{job.file.type} · {job.file.pages} {t('pages')} · {settingsText(job.settings)}</div>
+          {job.quote && <div className="pf-stats"><span><b>{job.quote.sheets}</b> {t('sheets')}</span><span><b>{job.settings.copies}</b> {t('copies')}</span><span><b>{taka(job.price)}</b></span></div>}
+        </div>
+        {printing ? (
+          <div className="printer">
+            <div className="pr-body"><div className="pr-light" /></div>
+            <div className="pr-slot"><div className="paper" /></div>
+            <div className="bold">{t('Printing')} {job.quote?.sheets ?? ''} {t('sheets')}…</div>
+            <div className="small muted">{shop.printer}</div>
+          </div>
+        ) : (
+          <>
+            <Alert tone="green" icon="check">Customer approved the summary. Both sides have confirmed.</Alert>
+            <button className="btn shop" onClick={onPrint}><I n="printer" s={17} /> {t('Approve and print')}</button>
+            <button className="btn ghost" style={{ marginTop: 8 }} onClick={onBack}>{t('Exit print view')}</button>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
+function ShopProfile() {
+  const t = useT('shop')
+  const lang = useLang('shop')
+  const shop = useStore((s) => s.shops.find((x) => x.id === SHOP_ID))
+  const jobs = useStore((s) => s.jobs)
+  const days = useStore((s) => s.closedDays)
+  const upd = (patch) => setState((s) => ({ shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, ...patch } : x)) }))
+  const owner = shop.owner ?? 'Abdur Rahman (sample)'
+  const hours = shop.hours ?? '9:00 AM – 10:00 PM'
+  const paidToday = jobs.filter((j) => j.shopId === SHOP_ID && j.status === 'paid' && !j.archived)
+  const weekJobs = paidToday.length + days.slice(0, 6).reduce((n, d) => n + d.jobs, 0)
+  const weekEarned = paidToday.reduce((n, j) => n + j.price, 0) + days.slice(0, 6).reduce((n, d) => n + d.cash + d.bkash, 0)
+  return (
+    <>
+      <ShopHeader title="Shop profile" />
+      <div className="body" style={{ paddingTop: 12 }}>
+        <div className="profile-hero shop">
+          <div className="profile-av">{shop.name.split(' ').map((w) => w[0]).filter((c) => /[A-Z]/.test(c)).slice(0, 2).join('')}</div>
+          <div className="grow"><div className="profile-name">{shop.name}</div><div className="small" style={{ opacity: 0.8 }}>{shop.area} · ★ {shop.rating} ({shop.ratings})</div></div>
+        </div>
+        <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <div className="kpi"><div className="v">{bnNum(lang, weekJobs)}</div><div className="l">{t('Jobs done')} · {t('This week')}</div></div>
+          <div className="kpi"><div className="v">{taka(weekEarned)}</div><div className="l">{t('Earned')} · {t('This week')}</div></div>
+        </div>
+        <div className="card">
+          <h4><I n="globe" s={16} /> {t('App language')}</h4>
+          <Chips value={lang} onChange={(v) => setLang('shop', v)} options={[['en', 'English'], ['bn', 'বাংলা']]} />
+        </div>
+        <div className="card">
+          <h4><I n="user" s={16} /> {t('Owner')}</h4>
+          <label className="field"><span>{t('Name')}</span><input className="input" value={owner} onChange={(e) => upd({ owner: e.target.value })} /></label>
+          <label className="field"><span>{t('Opening hours')}</span><input className="input" value={hours} onChange={(e) => upd({ hours: e.target.value })} /></label>
+          <dl className="kv"><dt>{t('Phone number')}</dt><dd>{shop.phone}</dd><dt>bKash</dt><dd>{shop.bkash}</dd><dt>{t('Address')}</dt><dd>{shop.address}</dd><dt>{t('Printer')}</dt><dd>{shop.printer}</dd></dl>
         </div>
       </div>
     </>

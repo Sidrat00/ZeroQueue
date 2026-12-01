@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY } from './store'
+import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS } from './store'
 import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText } from './ai'
 import { cleanScan, samplePhoto } from './scan'
 import { CV_QUESTIONS, CV_SAMPLE, writeCV } from './cv'
+import { useT, useLang, setLang, bnNum } from './i18n'
 
 const base = import.meta.env.BASE_URL
 
@@ -31,13 +32,14 @@ export default function Customer() {
     return null
   }, [])
   const [banner, setBanner] = useJobWatcher(mine, describe)
+  const t = useT('customer')
 
   if (!user) return <Phone banner={sms && { title: 'Messages · now', text: `Demo SMS: your ${APP_NAME} code is ${sms}. Don't share it with anyone.`, icon: 'msg', color: '#34c759' }}><Login /></Phone>
 
   const openBanner = () => { if (banner?.jobId) { setTab('home'); setStack([{ s: 'home' }, { s: 'job', id: banner.jobId }]) } setBanner(null) }
-  const nav = [['home', 'home', 'Home'], ['map', 'map', 'Shops'], ['files', 'folder', 'Files'], ['history', 'receipt', 'History']]
+  const nav = [['home', 'home', 'Home'], ['map', 'map', 'Shops'], ['files', 'folder', 'Files'], ['history', 'receipt', 'History'], ['profile', 'user', 'Profile']]
   const props = { go, back, reset, cur, user }
-  const Screen = { home: Home, map: MapScreen, files: Files, history: History, job: JobView, upload: Upload, configure: Configure, scan: Scan, cv: CVMaker }[cur.s]
+  const Screen = { home: Home, map: MapScreen, files: Files, history: History, profile: Profile, job: JobView, upload: Upload, configure: Configure, scan: Scan, cv: CVMaker }[cur.s]
   const active = mine.filter((j) => !['paid', 'cancelled'].includes(j.status)).length
   return (
     <Phone banner={banner} onBanner={openBanner}>
@@ -45,7 +47,7 @@ export default function Customer() {
       <div className="nav">
         {nav.map(([k, ic, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => switchTab(k)}>
-            <I n={ic} s={22} />{l}
+            <I n={ic} s={22} />{t(l)}
             {k === 'home' && active > 0 && <span className="badge-dot">{active}</span>}
           </button>
         ))}
@@ -119,7 +121,7 @@ function Login() {
     if (a !== b) { setErr("The two PINs don't match. Try again."); setPin2(EMPTY); return }
     if (/^(\d)\1{3}$/.test(a) || a === '1234') { setErr('That PIN is too easy to guess. Pick another one.'); return }
     const key = digits(phone)
-    const acc = mode === 'signup' ? { name: name.trim(), pin: pinHash(a, phone) } : { ...accounts[key], pin: pinHash(a, phone) }
+    const acc = mode === 'signup' ? { name: name.trim(), pin: pinHash(a, phone), created: now() } : { ...accounts[key], pin: pinHash(a, phone) }
     setState((s) => ({ accounts: { ...(s.accounts || {}), [key]: acc } }))
     signIn(acc, phone, mode === 'signup')
   }
@@ -185,36 +187,37 @@ function Login() {
 
 /* ---------------- home ---------------- */
 function Home({ go, user }) {
+  const t = useT('customer')
   const jobs = useStore((s) => s.jobs)
   const shops = useStore((s) => s.shops)
   const active = jobs.filter((j) => j.mine && !['paid', 'cancelled'].includes(j.status)).sort((a, b) => b.createdAt - a.createdAt)
   const recent = [...new Set(jobs.filter((j) => j.mine).sort((a, b) => b.createdAt - a.createdAt).map((j) => j.shopId))].map((id) => shops.find((s) => s.id === id)).filter(Boolean)
   return (
     <>
-      <AppBar title={`Hi, ${user.name}`} right={<button className="back" title="Sign out" onClick={() => setState({ user: null })}><I n="user" s={18} /></button>} />
+      <AppBar title={`${t('Hi')}, ${user.name}`} right={<button className="back" title={t('Profile')} onClick={() => go('profile')}><I n="user" s={18} /></button>} />
       <div className="body">
         <div className="hero">
-          <h3>Print without the queue</h3>
-          <p>Send a file from home, see the exact price, and pick it up on your way.</p>
+          <h3>{t('Print without the queue')}</h3>
+          <p>{t('Send a file from home, see the exact price, and pick it up on your way.')}</p>
         </div>
         <div className="qa">
-          <button onClick={() => go('upload')}><span className="ico"><I n="upload" /></span>Upload file</button>
-          <button onClick={() => go('scan')}><span className="ico"><I n="scan" /></span>Scan a page</button>
-          <button onClick={() => go('cv')}><span className="ico"><I n="cv" /></span>Make a CV</button>
+          <button onClick={() => go('upload')}><span className="ico"><I n="upload" /></span>{t('Upload file')}</button>
+          <button onClick={() => go('scan')}><span className="ico"><I n="scan" /></span>{t('Scan a page')}</button>
+          <button onClick={() => go('cv')}><span className="ico"><I n="cv" /></span>{t('Make a CV')}</button>
         </div>
-        {active.length > 0 && <div className="section-t">Active jobs</div>}
+        {active.length > 0 && <div className="section-t">{t('Active jobs')}</div>}
         {active.map((j) => <JobRow key={j.id} j={j} shop={shops.find((s) => s.id === j.shopId)} onClick={() => go('job', { id: j.id })} />)}
-        {recent.length > 0 && <div className="section-t">Your shops</div>}
+        {recent.length > 0 && <div className="section-t">{t('Your shops')}</div>}
         {recent.map((s) => (
           <button key={s.id} className="list-item" onClick={() => go('upload', { shopId: s.id })}>
             <div className="avatar">{s.name[0]}</div>
             <div className="grow"><div className="bold ell">{s.name}</div><div className="small muted">{s.area} · <span className="stars">★ {s.rating}</span></div></div>
-            {s.open ? <Pill tone="green">Open</Pill> : <Pill tone="gray">Closed</Pill>}
+            {s.open ? <Pill tone="green">{t('Open')}</Pill> : <Pill tone="gray">{t('Closed')}</Pill>}
           </button>
         ))}
         <div className="card flat" style={{ marginTop: 12 }}>
           <div className="row top"><span style={{ color: 'var(--brand)' }}><I n="lock" s={18} /></span>
-            <p className="small muted">Shops see you as <b>{user.name} {maskPhone(user.phone)}</b>. Your files are removed from the shop 24 hours after printing.</p></div>
+            <p className="small muted">{t('Shops see you as')} <b>{user.name} {maskPhone(user.phone)}</b>. {t('Your files are removed from the shop 24 hours after printing.')}</p></div>
         </div>
       </div>
     </>
@@ -680,28 +683,128 @@ function Files({ go }) {
 
 /* ---------------- history ---------------- */
 function History({ go }) {
+  const t = useT('customer')
+  const lang = useLang('customer')
   const jobs = useStore((s) => s.jobs)
   const shops = useStore((s) => s.shops)
-  const done = jobs.filter((j) => j.mine && j.status === 'paid').sort((a, b) => b.paidAt - a.paidAt)
-  const total = done.reduce((t, j) => t + j.price, 0)
+  const all = jobs.filter((j) => j.mine).sort((a, b) => b.createdAt - a.createdAt)
+  const paid = all.filter((j) => j.status === 'paid')
+  const total = paid.reduce((n, j) => n + j.price, 0)
+  const day0 = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime() }
+  const today = day0(now())
+  const label = (k) => (k === today ? t('Today') : k === today - DAY ? t('Yesterday') : new Date(k).toLocaleDateString(lang === 'bn' ? 'bn-BD' : [], { weekday: 'long', day: 'numeric', month: 'short' }))
+  const groups = []
+  for (const j of all) { const k = day0(j.createdAt); const g = groups[groups.length - 1]; if (g && g.k === k) g.items.push(j); else groups.push({ k, items: [j] }) }
+  const time = (ts) => new Date(ts).toLocaleTimeString(lang === 'bn' ? 'bn-BD' : [], { hour: 'numeric', minute: '2-digit' })
   return (
     <>
-      <AppBar title="History" />
+      <AppBar title={t('History')} />
       <div className="body">
         <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}>
-          <div className="kpi"><div className="v">{done.length}</div><div className="l">Print jobs</div></div>
-          <div className="kpi"><div className="v">{taka(total)}</div><div className="l">Spent, all shops</div></div>
+          <div className="kpi"><div className="v">{bnNum(lang, all.length)}</div><div className="l">{t('Print jobs')}</div></div>
+          <div className="kpi"><div className="v">{taka(total)}</div><div className="l">{t('Spent, all shops')}</div></div>
         </div>
-        {done.map((j) => {
-          const s = shops.find((x) => x.id === j.shopId)
-          return (
-            <button key={j.id} className="list-item" onClick={() => go('job', { id: j.id })}>
-              <div className="avatar">{s.name[0]}</div>
-              <div className="grow"><div className="bold ell">{j.file.name}</div><div className="small muted ell">{s.name} · {s.area}</div><div className="tiny muted">{fmtDate(j.paidAt)}, {fmtTime(j.paidAt)} · {j.payment === 'bkash' ? 'bKash' : 'Cash'}</div></div>
-              <div className="bold">{taka(j.price)}</div>
-            </button>
-          )
-        })}
+        <p className="tiny muted" style={{ margin: '2px 2px 0' }}>{t('Newest first')}</p>
+        {!all.length && <div className="empty">{t('No files shared yet.')}</div>}
+        {groups.map((g) => (
+          <div key={g.k}>
+            <div className="section-t">{label(g.k)}</div>
+            {g.items.map((j) => {
+              const s = shops.find((x) => x.id === j.shopId)
+              return (
+                <button key={j.id} className="list-item" onClick={() => go('job', { id: j.id })}>
+                  <div className="avatar">{s.name[0]}</div>
+                  <div className="grow">
+                    <div className="bold ell">{j.file.name}</div>
+                    <div className="small muted ell">{s.name}</div>
+                    <div className="tiny muted">{t('Shared')} {time(j.createdAt)}{j.status === 'paid' ? ` · ${j.payment === 'bkash' ? 'bKash' : t('Cash')}` : ''}</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}><div className="bold">{taka(j.price)}</div><Pill status={j.status}>{t(STATUS[j.status].label)}</Pill></div>
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+/* ---------------- profile ---------------- */
+function Profile() {
+  const t = useT('customer')
+  const lang = useLang('customer')
+  const user = useStore((s) => s.user)
+  const jobs = useStore((s) => s.jobs)
+  const acct = useStore((s) => s.accounts?.[digits(s.user?.phone || '')])
+  const [editing, setEditing] = useState(false)
+  const [nm, setNm] = useState(user.fullName || user.name)
+  const [pinOpen, setPinOpen] = useState(false)
+  const [p0, setP0] = useState(EMPTY), [p1, setP1] = useState(EMPTY), [p2, setP2] = useState(EMPTY)
+  const [msg, setMsg] = useState(null)
+  const mine = jobs.filter((j) => j.mine)
+  const spent = mine.filter((j) => j.status === 'paid').reduce((n, j) => n + j.price, 0)
+  const shopsUsed = new Set(mine.map((j) => j.shopId)).size
+  const initials = (user.fullName || user.name).split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()
+  const saveName = () => {
+    const full = nm.trim(); if (full.length < 2) return
+    const key = digits(user.phone)
+    setState((s) => ({ user: { ...s.user, name: full.split(' ')[0], fullName: full }, accounts: s.accounts?.[key] ? { ...s.accounts, [key]: { ...s.accounts[key], name: full } } : s.accounts }))
+    setEditing(false)
+  }
+  const changePin = () => {
+    const a = p1.join(''), b = p2.join('')
+    if (acct && pinHash(p0.join(''), user.phone) !== acct.pin) { setMsg(['red', t('Wrong current PIN.')]); setP0(EMPTY); return }
+    if (a !== b) { setMsg(['red', t("The two PINs don't match.")]); setP2(EMPTY); return }
+    if (/^(\d)\1{3}$/.test(a) || a === '1234') { setMsg(['red', t('That PIN is too easy to guess.')]); return }
+    const key = digits(user.phone)
+    setState((s) => ({ accounts: { ...(s.accounts || {}), [key]: { ...(s.accounts?.[key] || { name: user.fullName || user.name }), pin: pinHash(a, user.phone) } } }))
+    setPinOpen(false); setP0(EMPTY); setP1(EMPTY); setP2(EMPTY); setMsg(['green', t('PIN changed.')])
+  }
+  return (
+    <>
+      <AppBar title={t('Profile')} />
+      <div className="body">
+        <div className="profile-hero">
+          <div className="profile-av">{initials}</div>
+          <div className="grow">
+            {editing
+              ? <div className="row" style={{ gap: 6 }}><input className="input" value={nm} onChange={(e) => setNm(e.target.value)} style={{ padding: '8px 10px' }} /><button className="btn sm" style={{ width: 'auto' }} onClick={saveName}>{t('Save')}</button></div>
+              : <div className="profile-name">{user.fullName || user.name}</div>}
+            <div className="small" style={{ opacity: 0.8 }}>{user.phone}</div>
+          </div>
+          {!editing && <button className="back" title={t('Edit')} onClick={() => setEditing(true)}><I n="edit" s={16} /></button>}
+        </div>
+        <div className="kpis">
+          <div className="kpi"><div className="v">{bnNum(lang, mine.length)}</div><div className="l">{t('Jobs')}</div></div>
+          <div className="kpi"><div className="v">{taka(spent)}</div><div className="l">{t('Spent')}</div></div>
+          <div className="kpi"><div className="v">{bnNum(lang, shopsUsed)}</div><div className="l">{t('Shops used')}</div></div>
+        </div>
+
+        <div className="card">
+          <h4><I n="globe" s={16} /> {t('App language')}</h4>
+          <Chips value={lang} onChange={(v) => setLang('customer', v)} options={[['en', 'English'], ['bn', 'বাংলা']]} />
+        </div>
+
+        <div className="card">
+          <h4><I n="lock" s={16} /> {t('Security')}</h4>
+          {msg && <Alert tone={msg[0]}>{msg[1]}</Alert>}
+          {!pinOpen && <button className="btn ghost" onClick={() => { setPinOpen(true); setMsg(null) }}>{t('Change PIN')}</button>}
+          {pinOpen && (
+            <>
+              <div className="field"><span>{t('Current PIN')}</span><CodeBoxes value={p0} onChange={setP0} secret autoFocus /></div>
+              <div className="field"><span>{t('New PIN')}</span><CodeBoxes value={p1} onChange={setP1} secret /></div>
+              <div className="field"><span>{t('Type it again')}</span><CodeBoxes value={p2} onChange={setP2} secret /></div>
+              <div className="btns"><button className="btn ghost sm" onClick={() => { setPinOpen(false); setMsg(null) }}>{t('Cancel')}</button><button className="btn sm" disabled={[p0, p1, p2].some((x) => x.join('').length < 4)} onClick={changePin}>{t('Save new PIN')}</button></div>
+            </>
+          )}
+          <dl className="kv" style={{ marginTop: 10 }}><dt>{t('Member since')}</dt><dd>{fmtDate(acct?.created || now() - 6 * DAY)}</dd></dl>
+        </div>
+
+        <div className="card flat">
+          <div className="row top"><span style={{ color: 'var(--brand)' }}><I n="lock" s={18} /></span><p className="small muted"><b>{t('Privacy')}.</b> {t('Shops only see your first name and the last 3 digits of your number.')} ({user.name} {maskPhone(user.phone)})</p></div>
+        </div>
+        <button className="btn danger" style={{ marginTop: 6 }} onClick={() => setState({ user: null })}><I n="logout" s={17} /> {t('Sign out')}</button>
       </div>
     </>
   )

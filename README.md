@@ -20,6 +20,10 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 
 **Customer app**
 - Sign up with your phone number: an SMS code checks the number, then you choose a 4-digit PIN to log in with
+- Profile pages for the customer (name, PIN change, stats, sign out) and the shopkeeper (owner, hours, weekly totals)
+- English / বাংলা switch in each profile (main screens are translated; deeper screens are still English in the prototype)
+- History sorted by the most recently shared file, grouped by day
+- Print view: when a job is ready to print, the shop sees only that one file, with no queue, other files or pop-ups on screen
 - Forgot your PIN? Get a one-time SMS code, then set a new PIN (SMS is simulated: a new random code is shown on screen each time)
 - Opening animation: tap the printer, the ZeroQueue page prints out and drops, then sign-in slides up
 - Upload a PDF, Word, PowerPoint or image file, or try a bundled sample
