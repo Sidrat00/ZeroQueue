@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const KEY = 'zq-demo-v1'
+const KEY = 'zq-demo-v2'
 const DAY = 24 * 60 * 60 * 1000
 
 export const SHOP_ID = 's1' // the shop whose app is shown on the right phone
@@ -14,23 +14,23 @@ function seed() {
   const now = Date.now()
   const t = (h, m) => { const d = new Date(now); d.setHours(h, m, 0, 0); return d.getTime() }
   const shops = [
-    { id: 's1', name: 'Rahman Photocopy & Computer', area: 'Merul Badda', address: 'Shop 4, DIT Road, Merul Badda, Dhaka 1212', phone: '01712-334455', bkash: '01712-334455', rating: 4.8, ratings: 126, open: true, x: 58, y: 44, rates: { ...baseRates }, printer: 'HP LaserJet P1102 via Wi-Fi print box' },
-    { id: 's2', name: 'Campus Print Point', area: 'Aftabnagar', address: 'Road 3, Block C, Aftabnagar, Dhaka', phone: '01811-202020', bkash: '01811-202020', rating: 4.5, ratings: 88, open: true, x: 78, y: 62, rates: { ...baseRates, bw: 2.5, color: 12 } },
-    { id: 's3', name: 'Nazma Stationery', area: 'Middle Badda', address: '12 Link Road, Middle Badda, Dhaka', phone: '01911-556677', bkash: '01911-556677', rating: 4.6, ratings: 41, open: false, x: 30, y: 30, rates: { ...baseRates } },
-    { id: 's4', name: 'Alpha Copy Centre', area: 'Rampura', address: 'DIT Road, Rampura Bazar, Dhaka', phone: '01611-998877', bkash: '01611-998877', rating: 2.9, ratings: 37, open: true, x: 22, y: 70, rates: { ...baseRates, bw: 4 } },
+    { id: 's1', name: 'Rahman Photocopy & Computer', area: 'Merul Badda', address: 'Sample address, Merul Badda, Dhaka', phone: '01700-000101', bkash: '01700-000101', rating: 4.8, ratings: 126, open: true, x: 58, y: 44, rates: { ...baseRates }, printer: 'HP LaserJet P1102 via Wi-Fi print box' },
+    { id: 's2', name: 'Campus Print Point', area: 'Aftabnagar', address: 'Sample address, Aftabnagar, Dhaka', phone: '01700-000102', bkash: '01700-000102', rating: 4.5, ratings: 88, open: true, x: 78, y: 62, rates: { ...baseRates, bw: 2.5, color: 12 } },
+    { id: 's3', name: 'Nazma Stationery', area: 'Middle Badda', address: 'Sample address, Middle Badda, Dhaka', phone: '01700-000103', bkash: '01700-000103', rating: 4.6, ratings: 41, open: false, x: 30, y: 30, rates: { ...baseRates } },
+    { id: 's4', name: 'Alpha Copy Centre', area: 'Rampura', address: 'Sample address, Rampura, Dhaka', phone: '01700-000104', bkash: '01700-000104', rating: 2.9, ratings: 37, open: true, x: 22, y: 70, rates: { ...baseRates, bw: 4 } },
   ]
   const mk = (id, name, phone, file, settings, price, status, created, extra = {}) => ({
     id, code: id.slice(-4).toUpperCase(), shopId: 's1', customer: { name, phone }, file, settings, price, status,
     createdAt: created, log: [{ t: created, label: 'Sent by customer' }], ...extra,
   })
   const jobs = [
-    mk('j-0091', 'Tanjila', '01755-001455', { name: 'Admit card', type: 'PDF', pages: 1, colorPages: 0 },
+    mk('j-0091', 'Tanjila', '01700-000455', { name: 'Admit card', type: 'PDF', pages: 1, colorPages: 0 },
       { color: 'bw', sides: 'single', copies: 2, paper: 'A4', quality: 'normal' }, 6, 'paid', t(9, 12),
       { printedAt: t(9, 20), paidAt: t(9, 24), payment: 'cash', fileExpiresAt: t(9, 20) + DAY, ledgerOnly: true }),
-    mk('j-0092', 'Mahin', '01633-777318', { name: 'Physics lab report', type: 'PDF', pages: 14, colorPages: 2 },
+    mk('j-0092', 'Mahin', '01700-000318', { name: 'Physics lab report', type: 'PDF', pages: 14, colorPages: 2 },
       { color: 'bw', sides: 'double', copies: 1, paper: 'A4', quality: 'normal' }, 35, 'paid', t(10, 2),
       { printedAt: t(10, 9), paidAt: t(10, 15), payment: 'bkash', txn: '9BK7Q2LX1M', fileExpiresAt: t(10, 9) + DAY, ledgerOnly: true }),
-    mk('j-0093', 'Rafi', '01988-120902', { name: 'Bank statement (3 months)', type: 'PDF', pages: 6, colorPages: 0 },
+    mk('j-0093', 'Rafi', '01700-000902', { name: 'Bank statement (3 months)', type: 'PDF', pages: 6, colorPages: 0 },
       { color: 'bw', sides: 'single', copies: 1, paper: 'A4', quality: 'normal' }, 18, 'sent', now - 4 * 60000),
   ]
   const closedDays = Array.from({ length: 6 }, (_, i) => {

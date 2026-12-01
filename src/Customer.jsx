@@ -57,7 +57,7 @@ export default function Customer() {
 /* ---------------- login ---------------- */
 function Login() {
   const [name, setName] = useState('Nafisa Rahman')
-  const [phone, setPhone] = useState('01755-321217')
+  const [phone, setPhone] = useState('01700-000217')
   const [step, setStep] = useState('phone')
   const [code, setCode] = useState(['', '', '', ''])
   const [err, setErr] = useState('')
@@ -200,7 +200,7 @@ function MapScreen({ go }) {
       <AppBar title="Nearby shops" />
       <div className="body">
         <MapView shops={visible} sel={sel} onPick={setSel} />
-        <p className="tiny muted" style={{ margin: '-4px 2px 10px' }}>Sample shops and map for the demo. Shops appear as open while their on-duty switch is on.</p>
+        <p className="tiny muted" style={{ margin: '-4px 2px 10px' }}>These shops, addresses and the map are made up for the demo. They are not real businesses. Shops appear as open while their on-duty switch is on.</p>
         {sorted.map((s) => (
           <button key={s.id} className="list-item" onClick={() => setSel(s.id)}>
             <div className="avatar" style={{ background: s.open ? 'var(--shop-2)' : '#9aa5a1' }}>{s.name[0]}</div>
@@ -221,12 +221,14 @@ function MapScreen({ go }) {
 
 function ShopSheet({ shop, onClose, onSend }) {
   const r = shop.rates
+  const [dir, setDir] = useState(false)
   return (
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="grab" />
         <div className="between"><h3>{shop.name}</h3>{shop.open ? <Pill tone="green">Open now</Pill> : <Pill tone="gray">Closed</Pill>}</div>
         <p className="small muted" style={{ margin: '4px 0 10px' }}><I n="pin" s={13} /> {shop.address}</p>
+        <div style={{ marginBottom: 8 }}><Pill tone="blue">Sample shop for the demo</Pill></div>
         <div className="stars" style={{ marginBottom: 12 }}>★ {shop.rating} <span className="muted">· {shop.ratings} ratings from completed jobs</span></div>
         <div className="card flat">
           <h4>Price list</h4>
@@ -236,8 +238,9 @@ function ShopSheet({ shop, onClose, onSend }) {
             <dt>Photo paper</dt><dd>{taka(r.photo)}</dd><dt>Passport photo set</dt><dd>{taka(r.passport)}</dd>
           </dl>
         </div>
+        {dir && <Alert tone="blue" icon="dir">In the real app, Directions opens your phone's map app at the pin the shop set during setup. This demo shop is made up, so there is no real location to open.</Alert>}
         <div className="btns" style={{ marginBottom: 8 }}>
-          <a className="btn ghost" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.address)}`} target="_blank" rel="noreferrer"><I n="dir" s={16} /> Directions</a>
+          <button className="btn ghost" onClick={() => setDir(true)}><I n="dir" s={16} /> Directions</button>
           <button className="btn" disabled={!shop.open} onClick={onSend}><I n="send" s={16} /> Send a file</button>
         </div>
         <button className="btn ghost sm" style={{ margin: '0 auto', color: 'var(--red)' }} onClick={() => { setState((s) => ({ blocked: [...s.blocked, shop.id] })); onClose() }}><I n="block" s={15} /> Block this shop</button>

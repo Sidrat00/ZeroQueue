@@ -31,7 +31,7 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 - Receipt, history across all shops, rating (only after a completed job), delete the file early, print again
 - **AI scan cleanup** that finds the page in a crooked phone photo, straightens it, crops it and whitens the background
 - **AI CV maker** in English or **বাংলা**
-- Map of nearby open shops with directions, low-rating warnings, and blocking (sample data)
+- Map of nearby open shops, low-rating warnings, and blocking. The shops, addresses and map are **made up for the demo**. They are not real businesses, and Directions is simulated.
 
 **Shop app** (runs on the shopkeeper's Android phone)
 - On duty / off duty switch (controls whether the shop shows as open on the map)
