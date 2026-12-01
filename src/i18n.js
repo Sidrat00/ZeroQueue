@@ -35,7 +35,7 @@ const BN = {
   'Only this file is open. Other customers’ files stay hidden until you finish.': 'শুধু এই ফাইলটি খোলা। কাজ শেষ না হওয়া পর্যন্ত অন্য গ্রাহকদের ফাইল লুকানো থাকবে।',
   'Exit print view': 'প্রিন্ট ভিউ বন্ধ করুন', 'Printing': 'প্রিন্ট হচ্ছে', sheets: 'শিট', pages: 'পৃষ্ঠা', copies: 'কপি',
   'End the day and save': 'দিন শেষ করে সেভ করুন', 'Past days': 'আগের দিনগুলো', 'earned today, recorded automatically': 'আজকের আয়, নিজে থেকেই হিসাব হয়েছে',
-  Cash: 'নগদ', 'No payments yet today.': 'আজ এখনো কোনো পেমেন্ট নেই।',
+  Cash: 'নগদ', 'Shop location': 'দোকানের লোকেশন', 'Saved. Customers get directions here until you change it.': 'সেভ করা আছে। আপনি না বদলানো পর্যন্ত গ্রাহকরা এখানেই পথ দেখবে।', 'Moved shop? Change address': 'দোকান সরিয়েছেন? ঠিকানা বদলান', 'Save new location': 'নতুন লোকেশন সেভ করুন', 'No payments yet today.': 'আজ এখনো কোনো পেমেন্ট নেই।',
 }
 
 export function useLang(side) {

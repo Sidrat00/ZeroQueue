@@ -19,6 +19,7 @@ const P = {
   queue: 'M4 6h16M4 12h16M4 18h10',
   ledger: 'M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6',
   gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+  search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5',
   pin: 'M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z',
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 018 0v4',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
@@ -197,4 +198,40 @@ export function useJobWatcher(jobs, describe) {
   }, [jobs, describe])
   useEffect(() => { if (!banner) return; const id = setTimeout(() => setBanner(null), 4500); return () => clearTimeout(id) }, [banner])
   return [banner, setBanner]
+}
+
+/* ---- shop location: Google Maps embed (no API key needed) ---- */
+const locQuery = (loc) => (loc?.lat != null ? `${loc.lat},${loc.lng}` : loc?.address || '')
+export const mapsEmbed = (loc) => `https://www.google.com/maps?q=${encodeURIComponent(locQuery(loc))}&z=17&output=embed`
+export const mapsLink = (loc) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(locQuery(loc))}`
+
+export function MapPicker({ value, onChange }) {
+  const [draft, setDraft] = useState(value.address || '')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const find = () => { if (draft.trim().length > 3) { onChange({ address: draft.trim(), lat: null, lng: null }); setNote('') } }
+  const here = () => {
+    if (!navigator.geolocation) { setNote('This browser cannot share your location. Type the address instead.'); return }
+    setBusy(true); setNote('')
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setBusy(false); onChange({ address: draft.trim() || value.address, lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }) },
+      () => { setBusy(false); setNote('Location permission was not given. Type the address instead.') },
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
+  }
+  const q = locQuery(value)
+  return (
+    <div className="mappick">
+      <label className="field"><span>Shop address</span>
+        <textarea className="input" rows={2} value={draft} placeholder="House, road, area, city" onChange={(e) => setDraft(e.target.value)} onBlur={find} />
+      </label>
+      <div className="btns" style={{ marginBottom: 8 }}>
+        <button className="btn ghost sm" onClick={find} disabled={draft.trim().length < 4}><I n="search" s={15} /> Find on map</button>
+        <button className="btn ghost sm" onClick={here} disabled={busy}><I n="pin" s={15} /> {busy ? 'Finding you…' : "I'm at my shop"}</button>
+      </div>
+      {note && <p className="tiny" style={{ color: 'var(--red)', marginBottom: 6 }}>{note}</p>}
+      <div className="mapframe">{q ? <iframe title="Shop location" src={mapsEmbed(value)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" /> : <div className="empty small">Type your address to see it on the map.</div>}</div>
+      {value.lat != null && <p className="tiny muted" style={{ marginTop: 4 }}>Exact pin from your phone: {value.lat}, {value.lng}</p>}
+    </div>
+  )
 }

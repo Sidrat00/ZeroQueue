@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS, SHOP_ID } from './store'
 import { APP_NAME, TAGLINE } from './config'
-import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown } from './ui'
+import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText } from './ai'
 import { cleanScan, samplePhoto } from './scan'
 import { CV_QUESTIONS, CV_SAMPLE, writeCV } from './cv'
@@ -93,6 +93,9 @@ export function Login({ side = 'customer' }) {
   const [pin2, setPin2] = useState(EMPTY)
   const [otp, setOtp] = useState('')
   const [err, setErr] = useState('')
+  const [shopName, setShopName] = useState('Rahman Photocopy & Computer')
+  const [loc, setLoc] = useState({ address: '', lat: null, lng: null })
+  const [pending, setPending] = useState(null)
   const acct = accounts[digits(phone)]
   const phoneOk = digits(phone).length === 11
   const switchMode = (m) => { setMode(m); setStep('form'); setErr(''); setCode(EMPTY); setPin1(EMPTY); setPin2(EMPTY) }
@@ -130,7 +133,12 @@ export function Login({ side = 'customer' }) {
     const key = digits(phone)
     const acc = mode === 'signup' ? { name: name.trim(), pin: pinHash(a, phone), created: now() } : { ...accounts[key], pin: pinHash(a, phone) }
     setState((s) => ({ [AK]: { ...(s[AK] || {}), [key]: acc } }))
+    if (shopSide && mode === 'signup') { setPending(acc); setErr(''); setStep('map'); return }
     signIn(acc, phone, mode === 'signup')
+  }
+  const saveLocation = () => {
+    setState((s) => ({ shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, name: shopName.trim() || x.name, address: loc.address, geo: loc.lat != null ? { lat: loc.lat, lng: loc.lng } : null, located: true, phone, bkash: phone } : x)) }))
+    signIn(pending, phone, true)
   }
   const logIn = (p = pin1.join('')) => {
     if (!acct) { setErr('No account found for this number. Sign up first.'); return }
@@ -159,8 +167,9 @@ export function Login({ side = 'customer' }) {
 
       {step === 'form' && mode !== 'login' && (
         <>
-          <p className="small muted" style={{ marginBottom: 14 }}>{mode === 'signup' ? "We'll text you a code to check it's your number. Then you choose a 4-digit PIN." : "We'll text a one-time code to your number. Then you choose a new PIN."}</p>
+          <p className="small muted" style={{ marginBottom: 14 }}>{mode === 'signup' ? (shopSide ? "We'll text you a code, you choose a 4-digit PIN, then you set your shop's address on the map." : "We'll text you a code to check it's your number. Then you choose a 4-digit PIN.") : "We'll text a one-time code to your number. Then you choose a new PIN."}</p>
           {mode === 'signup' && <label className="field"><span>{shopSide ? 'Owner name' : 'Your name'}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>}
+          {mode === 'signup' && shopSide && <label className="field"><span>Shop name</span><input className="input" value={shopName} onChange={(e) => setShopName(e.target.value)} /></label>}
           <label className="field"><span>{shopSide ? 'Shop phone number' : 'Phone number'}</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
           {err && <Alert tone="red">{err}</Alert>}
           <button className="btn" disabled={!phoneOk || (mode === 'signup' && name.trim().length < 2)} onClick={sendCode}>Send SMS code</button>
@@ -185,7 +194,15 @@ export function Login({ side = 'customer' }) {
           <div className="field"><span>{mode === 'signup' ? 'New PIN' : 'New PIN'}</span><CodeBoxes value={pin1} onChange={(v) => { setPin1(v); setErr('') }} secret autoFocus /></div>
           <div className="field"><span>Type it again</span><CodeBoxes value={pin2} onChange={(v) => { setPin2(v); setErr('') }} secret /></div>
           {err && <Alert tone="red">{err}</Alert>}
-          <button className="btn" disabled={pin1.join('').length < 4 || pin2.join('').length < 4} onClick={savePin}>{mode === 'signup' ? 'Create account' : 'Save PIN and log in'}</button>
+          <button className="btn" disabled={pin1.join('').length < 4 || pin2.join('').length < 4} onClick={savePin}>{mode === 'signup' ? (shopSide ? 'Next: shop address' : 'Create account') : 'Save PIN and log in'}</button>
+        </>
+      )}
+
+      {step === 'map' && (
+        <>
+          <p className="small muted" style={{ marginBottom: 10 }}>Last step: where is your shop? Type the address, or tap "I'm at my shop" to use your phone's exact location. Customers get directions to this pin. It stays saved until you change it in Profile.</p>
+          <MapPicker value={loc} onChange={setLoc} />
+          <button className="btn" style={{ marginTop: 10 }} disabled={!loc.address && loc.lat == null} onClick={saveLocation}><I n="check" s={16} /> Yes, this is my shop</button>
         </>
       )}
     </div>
@@ -312,7 +329,7 @@ function ShopSheet({ shop, onClose, onSend }) {
         <div className="grab" />
         <div className="between"><h3>{shop.name}</h3>{shop.open ? <Pill tone="green">Open now</Pill> : <Pill tone="gray">Closed</Pill>}</div>
         <p className="small muted" style={{ margin: '4px 0 10px' }}><I n="pin" s={13} /> {shop.address}</p>
-        <div style={{ marginBottom: 8 }}><Pill tone="blue">Sample shop for the demo</Pill></div>
+        {shop.located ? <div className="mapframe sm" style={{ marginBottom: 10 }}><iframe title="Shop on map" src={mapsEmbed({ address: shop.address, ...(shop.geo || {}) })} loading="lazy" /></div> : <div style={{ marginBottom: 8 }}><Pill tone="blue">Sample shop for the demo</Pill></div>}
         <div className="stars" style={{ marginBottom: 12 }}>★ {shop.rating} <span className="muted">· {shop.ratings} ratings from completed jobs</span></div>
         <div className="card flat">
           <h4>Price list</h4>
@@ -324,7 +341,9 @@ function ShopSheet({ shop, onClose, onSend }) {
         </div>
         {dir && <Alert tone="blue" icon="dir">In the real app, Directions opens your phone's map app at the pin the shop set during setup. This demo shop is made up, so there is no real location to open.</Alert>}
         <div className="btns" style={{ marginBottom: 8 }}>
-          <button className="btn ghost" onClick={() => setDir(true)}><I n="dir" s={16} /> Directions</button>
+          {shop.located
+            ? <a className="btn ghost" href={mapsLink({ address: shop.address, ...(shop.geo || {}) })} target="_blank" rel="noreferrer"><I n="dir" s={16} /> Directions</a>
+            : <button className="btn ghost" onClick={() => setDir(true)}><I n="dir" s={16} /> Directions</button>}
           <button className="btn" disabled={!shop.open} onClick={onSend}><I n="send" s={16} /> Send a file</button>
         </div>
         <button className="btn ghost sm" style={{ margin: '0 auto', color: 'var(--red)' }} onClick={() => { setState((s) => ({ blocked: [...s.blocked, shop.id] })); onClose() }}><I n="block" s={15} /> Block this shop</button>

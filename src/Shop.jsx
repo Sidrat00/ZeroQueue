@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, taka, fmtTime, maskPhone, fileGone, SHOP_ID } from './store'
-import { Phone, AppBar, I, Pill, Alert, Chips, Thumb, Switch, useJobWatcher, Countdown } from './ui'
+import { Phone, AppBar, I, Pill, Alert, Chips, Thumb, Switch, useJobWatcher, Countdown, MapPicker, mapsEmbed } from './ui'
 import { settingsText } from './ai'
 import { Login } from './Customer'
 import { APP_NAME } from './config'
@@ -321,6 +321,9 @@ function ShopProfile() {
   const jobs = useStore((s) => s.jobs)
   const days = useStore((s) => s.closedDays)
   const upd = (patch) => setState((s) => ({ shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, ...patch } : x)) }))
+  const [moving, setMoving] = useState(false)
+  const [loc, setLoc] = useState({ address: shop.address, lat: shop.geo?.lat ?? null, lng: shop.geo?.lng ?? null })
+  const saveLoc = () => { upd({ address: loc.address, geo: loc.lat != null ? { lat: loc.lat, lng: loc.lng } : null, located: true }); setMoving(false) }
   const owner = shop.owner ?? 'Abdur Rahman (sample)'
   const hours = shop.hours ?? '9:00 AM – 10:00 PM'
   const paidToday = jobs.filter((j) => j.shopId === SHOP_ID && j.status === 'paid' && !j.archived)
@@ -347,6 +350,19 @@ function ShopProfile() {
           <label className="field"><span>{t('Name')}</span><input className="input" value={owner} onChange={(e) => upd({ owner: e.target.value })} /></label>
           <label className="field"><span>{t('Opening hours')}</span><input className="input" value={hours} onChange={(e) => upd({ hours: e.target.value })} /></label>
           <dl className="kv"><dt>{t('Phone number')}</dt><dd>{shop.phone}</dd><dt>bKash</dt><dd>{shop.bkash}</dd><dt>{t('Address')}</dt><dd>{shop.address}</dd><dt>{t('Printer')}</dt><dd>{shop.printer}</dd></dl>
+        </div>
+        <div className="card">
+          <h4><I n="pin" s={16} /> {t('Shop location')}</h4>
+          {!moving && <>
+            <p className="small" style={{ marginBottom: 8 }}>{shop.address}</p>
+            {shop.located ? <div className="mapframe sm"><iframe title="Shop location" src={mapsEmbed({ address: shop.address, ...(shop.geo || {}) })} loading="lazy" /></div> : <p className="tiny muted">Sample shop: no map pin set yet.</p>}
+            <p className="tiny muted" style={{ margin: '8px 0' }}>{t('Saved. Customers get directions here until you change it.')}</p>
+            <button className="btn ghost sm" onClick={() => setMoving(true)}><I n="edit" s={15} /> {t('Moved shop? Change address')}</button>
+          </>}
+          {moving && <>
+            <MapPicker value={loc} onChange={setLoc} />
+            <div className="btns" style={{ marginTop: 10 }}><button className="btn ghost sm" onClick={() => setMoving(false)}>{t('Cancel')}</button><button className="btn sm" disabled={!loc.address && loc.lat == null} onClick={saveLoc}>{t('Save new location')}</button></div>
+          </>}
         </div>
         <button className="btn danger" style={{ marginTop: 6 }} onClick={() => setState({ shopUser: null })}><I n="logout" s={17} /> {t('Sign out')}</button>
       </div>
