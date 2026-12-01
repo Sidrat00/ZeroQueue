@@ -81,6 +81,8 @@ const EMPTY = ['', '', '', '']
 
 export function Login({ side = 'customer' }) {
   const shopSide = side === 'shop'
+  const t = useT(side)
+  const lang = useLang(side)
   const AK = shopSide ? 'shopAccounts' : 'accounts'
   const SK = shopSide ? 'shopSms' : 'sms'
   const accounts = useStore((s) => s[AK] || {})
@@ -115,21 +117,21 @@ export function Login({ side = 'customer' }) {
   }
 
   const sendCode = () => {
-    if (mode === 'signup' && acct) { setErr('This number already has an account. Log in with your PIN instead.'); return }
-    if (mode === 'forgot' && !acct) { setErr('No account found for this number. Sign up first.'); return }
+    if (mode === 'signup' && acct) { setErr(t('This number already has an account. Log in with your PIN instead.')); return }
+    if (mode === 'forgot' && !acct) { setErr(t('No account found for this number. Sign up first.')); return }
     const c = String(1000 + Math.floor(Math.random() * 9000))
     setOtp(c); setCode(EMPTY); setErr(''); setState({ [SK]: null }); setTimeout(() => setState({ [SK]: c }), 30)
     setStep('otp')
   }
   const checkCode = (c) => {
-    if (c !== otp) { setErr('That code is not right. Check the SMS and try again.'); return }
+    if (c !== otp) { setErr(t('That code is not right. Check the SMS and try again.')); return }
     setErr(''); setState({ [SK]: null }); setStep('pin')
   }
   const savePin = () => {
     const a = pin1.join(''), b = pin2.join('')
-    if (a.length < 4) { setErr('Choose 4 digits.'); return }
-    if (a !== b) { setErr("The two PINs don't match. Try again."); setPin2(EMPTY); return }
-    if (/^(\d)\1{3}$/.test(a) || a === '1234') { setErr('That PIN is too easy to guess. Pick another one.'); return }
+    if (a.length < 4) { setErr(t('Choose 4 digits.')); return }
+    if (a !== b) { setErr(t("The two PINs don't match. Try again.")); setPin2(EMPTY); return }
+    if (/^(\d)\1{3}$/.test(a) || a === '1234') { setErr(t('That PIN is too easy to guess. Pick another one.')); return }
     const key = digits(phone)
     const acc = mode === 'signup' ? { name: name.trim(), pin: pinHash(a, phone), created: now() } : { ...accounts[key], pin: pinHash(a, phone) }
     setState((s) => ({ [AK]: { ...(s[AK] || {}), [key]: acc } }))
@@ -141,68 +143,69 @@ export function Login({ side = 'customer' }) {
     signIn(pending, phone, true)
   }
   const logIn = (p = pin1.join('')) => {
-    if (!acct) { setErr('No account found for this number. Sign up first.'); return }
-    if (pinHash(p, phone) !== acct.pin) { setErr('Wrong PIN. Try again, or tap "Forgot PIN".'); setPin1(EMPTY); return }
+    if (!acct) { setErr(t('No account found for this number. Sign up first.')); return }
+    if (pinHash(p, phone) !== acct.pin) { setErr(t('Wrong PIN. Try again, or tap "Forgot PIN".')); setPin1(EMPTY); return }
     signIn(acct, phone, false)
   }
 
-  const title = { login: 'Welcome back', signup: shopSide ? 'Register your shop' : 'Create your account', forgot: 'Reset your PIN' }[mode]
+  const title = t({ login: 'Welcome back', signup: shopSide ? 'Register your shop' : 'Create your account', forgot: 'Reset your PIN' }[mode])
   return (
     <div className="body" style={{ paddingTop: 26 }}>
+      <div className="lang-switch"><I n="globe" s={14} /><button className={lang === 'en' ? 'on' : ''} onClick={() => setLang(side, 'en')}>English</button><button className={lang === 'bn' ? 'on' : ''} onClick={() => setLang(side, 'bn')}>বাংলা</button></div>
       <div className="logo" style={{ fontSize: 26, marginBottom: 8 }}><div className="logo-mark" style={{ width: 44, height: 44 }}><I n="printer" s={24} /></div>{APP_NAME}</div>
-      <p className="muted" style={{ marginBottom: 18 }}>{shopSide ? 'Shop owner app: take jobs, print, get paid.' : TAGLINE}</p>
-      {mode !== 'forgot' && <div className="tabs2"><Chips value={mode} onChange={switchMode} options={[['login', 'Log in'], ['signup', 'Sign up']]} /></div>}
+      <p className="muted" style={{ marginBottom: 18 }}>{t(shopSide ? 'Shop owner app: take jobs, print, get paid.' : TAGLINE)}</p>
+      {mode !== 'forgot' && <div className="tabs2"><Chips value={mode} onChange={switchMode} options={[['login', t('Log in')], ['signup', t('Sign up')]]} /></div>}
       <h3 style={{ marginBottom: 4 }}>{title}</h3>
 
       {step === 'form' && mode === 'login' && (
         <>
-          <p className="small muted" style={{ marginBottom: 14 }}>Enter your phone number and 4-digit PIN.</p>
-          <label className="field"><span>{shopSide ? 'Shop phone number' : 'Phone number'}</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
-          <div className="field"><span>PIN</span><CodeBoxes value={pin1} onChange={(v) => { setPin1(v); setErr('') }} secret onDone={logIn} /></div>
+          <p className="small muted" style={{ marginBottom: 14 }}>{t('Enter your phone number and 4-digit PIN.')}</p>
+          <label className="field"><span>{t(shopSide ? 'Shop phone number' : 'Phone number')}</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
+          <div className="field"><span>{t('PIN')}</span><CodeBoxes value={pin1} onChange={(v) => { setPin1(v); setErr('') }} secret onDone={logIn} /></div>
           {err && <Alert tone="red">{err}</Alert>}
-          <button className="btn" disabled={!phoneOk || pin1.join('').length < 4} onClick={() => logIn()}>Log in</button>
-          <button className="btn ghost sm" style={{ margin: '12px auto 0' }} onClick={() => switchMode('forgot')}>Forgot PIN?</button>
+          <button className="btn" disabled={!phoneOk || pin1.join('').length < 4} onClick={() => logIn()}>{t('Log in')}</button>
+          <button className="btn ghost sm" style={{ margin: '12px auto 0' }} onClick={() => switchMode('forgot')}>{t('Forgot PIN?')}</button>
         </>
       )}
 
       {step === 'form' && mode !== 'login' && (
         <>
-          <p className="small muted" style={{ marginBottom: 14 }}>{mode === 'signup' ? (shopSide ? "We'll text you a code, you choose a 4-digit PIN, then you set your shop's address on the map." : "We'll text you a code to check it's your number. Then you choose a 4-digit PIN.") : "We'll text a one-time code to your number. Then you choose a new PIN."}</p>
-          {mode === 'signup' && <label className="field"><span>{shopSide ? 'Owner name' : 'Your name'}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>}
-          {mode === 'signup' && shopSide && <label className="field"><span>Shop name</span><input className="input" value={shopName} onChange={(e) => setShopName(e.target.value)} /></label>}
-          <label className="field"><span>{shopSide ? 'Shop phone number' : 'Phone number'}</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
+          <p className="small muted" style={{ marginBottom: 14 }}>{t(mode === 'signup' ? (shopSide ? "We'll text you a code, you choose a 4-digit PIN, then you set your shop's address on the map." : "We'll text you a code to check it's your number. Then you choose a 4-digit PIN.") : "We'll text a one-time code to your number. Then you choose a new PIN.")}</p>
+          {mode === 'signup' && <label className="field"><span>{t(shopSide ? 'Owner name' : 'Your name')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>}
+          {mode === 'signup' && shopSide && <label className="field"><span>{t('Shop name')}</span><input className="input" value={shopName} onChange={(e) => setShopName(e.target.value)} /></label>}
+          <label className="field"><span>{t(shopSide ? 'Shop phone number' : 'Phone number')}</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
           {err && <Alert tone="red">{err}</Alert>}
-          <button className="btn" disabled={!phoneOk || (mode === 'signup' && name.trim().length < 2)} onClick={sendCode}>Send SMS code</button>
-          {mode === 'forgot' && <button className="btn ghost sm" style={{ margin: '12px auto 0' }} onClick={() => switchMode('login')}>Back to log in</button>}
+          <button className="btn" disabled={!phoneOk || (mode === 'signup' && name.trim().length < 2)} onClick={sendCode}>{t('Send SMS code')}</button>
+          {mode === 'forgot' && <button className="btn ghost sm" style={{ margin: '12px auto 0' }} onClick={() => switchMode('login')}>{t('Back to log in')}</button>}
         </>
       )}
 
       {step === 'otp' && (
         <>
-          <p className="small muted">Enter the one-time code sent to {phone}</p>
+          <p className="small muted">{t('Enter the one-time code sent to')} {phone}</p>
           <CodeBoxes value={code} onChange={(v) => { setCode(v); setErr('') }} onDone={checkCode} autoFocus />
           {err && <Alert tone="red">{err}</Alert>}
-          <Alert tone="blue" icon="msg">Demo: no real SMS is sent. Your code this time is <b>{otp}</b>.</Alert>
-          <button className="btn" onClick={() => { setCode(otp.split('')); checkCode(otp) }}>Use code from SMS</button>
-          <button className="btn ghost" style={{ marginTop: 8 }} onClick={sendCode}>Send a new code</button>
+          <Alert tone="blue" icon="msg">{t('Demo: no real SMS is sent. Your code this time is')} <b>{otp}</b>.</Alert>
+          <button className="btn" onClick={() => { setCode(otp.split('')); checkCode(otp) }}>{t('Use code from SMS')}</button>
+          <button className="btn ghost" style={{ marginTop: 8 }} onClick={sendCode}>{t('Send a new code')}</button>
         </>
       )}
 
       {step === 'pin' && (
         <>
-          <p className="small muted" style={{ marginBottom: 6 }}>{mode === 'signup' ? 'Number verified. Choose a 4-digit PIN. You will use it to log in.' : 'Number verified. Choose a new 4-digit PIN.'}</p>
-          <div className="field"><span>{mode === 'signup' ? 'New PIN' : 'New PIN'}</span><CodeBoxes value={pin1} onChange={(v) => { setPin1(v); setErr('') }} secret autoFocus /></div>
-          <div className="field"><span>Type it again</span><CodeBoxes value={pin2} onChange={(v) => { setPin2(v); setErr('') }} secret /></div>
+          <p className="small muted" style={{ marginBottom: 6 }}>{t(mode === 'signup' ? 'Number verified. Choose a 4-digit PIN. You will use it to log in.' : 'Number verified. Choose a new 4-digit PIN.')}</p>
+          <div className="field"><span>{t('New PIN')}</span><CodeBoxes value={pin1} onChange={(v) => { setPin1(v); setErr('') }} secret autoFocus /></div>
+          <div className="field"><span>{t('Type it again')}</span><CodeBoxes value={pin2} onChange={(v) => { setPin2(v); setErr('') }} secret /></div>
           {err && <Alert tone="red">{err}</Alert>}
-          <button className="btn" disabled={pin1.join('').length < 4 || pin2.join('').length < 4} onClick={savePin}>{mode === 'signup' ? (shopSide ? 'Next: shop address' : 'Create account') : 'Save PIN and log in'}</button>
+          <button className="btn" disabled={pin1.join('').length < 4 || pin2.join('').length < 4} onClick={savePin}>{t(mode === 'signup' ? (shopSide ? 'Next: shop address' : 'Create account') : 'Save PIN and log in')}</button>
         </>
       )}
 
       {step === 'map' && (
         <>
-          <p className="small muted" style={{ marginBottom: 10 }}>Last step: where is your shop? Type the address, or tap "I'm at my shop" to use your phone's exact location. Customers get directions to this pin. It stays saved until you change it in Profile.</p>
-          <MapPicker value={loc} onChange={setLoc} />
-          <button className="btn" style={{ marginTop: 10 }} disabled={!loc.address && loc.lat == null} onClick={saveLocation}><I n="check" s={16} /> Yes, this is my shop</button>
+          <p className="small muted" style={{ marginBottom: 10 }}>{t("Last step: where is your shop? Type the address, or tap \"I'm at my shop\" to use your phone's exact location. Customers get directions to this pin. It stays saved until you change it in Profile.")}</p>
+          <MapPicker value={loc} onChange={setLoc} t={t} />
+          <button className="btn" style={{ marginTop: 10 }} disabled={!loc.address && loc.lat == null} onClick={saveLocation}><I n="check" s={16} /> {t('Yes, this is my shop')}</button>
         </>
       )}
     </div>

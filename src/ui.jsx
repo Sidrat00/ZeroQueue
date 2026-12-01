@@ -76,7 +76,7 @@ function Intro({ shop, stage, onTap }) {
   )
 }
 
-export function Phone({ children, shop, banner, onBanner }) {
+export function Phone({ children, shop, guest, banner, onBanner }) {
   const t = useClock()
   const [stage, setStage] = useState('idle') // idle → printing → falling → slide → gone
   const start = () => {
@@ -86,7 +86,7 @@ export function Phone({ children, shop, banner, onBanner }) {
     setTimeout(() => setStage('gone'), 3700)
   }
   return (
-    <div className={'phone' + (shop ? ' shopapp' : '')}>
+    <div className={'phone' + (shop ? ' shopapp' : '') + (guest ? ' guest' : '')}>
       <div className="screen">
         {stage !== 'gone' && <Intro shop={shop} stage={stage} onTap={start} />}
         <div className="statusbar">
@@ -205,33 +205,33 @@ const locQuery = (loc) => (loc?.lat != null ? `${loc.lat},${loc.lng}` : loc?.add
 export const mapsEmbed = (loc) => `https://www.google.com/maps?q=${encodeURIComponent(locQuery(loc))}&z=17&output=embed`
 export const mapsLink = (loc) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(locQuery(loc))}`
 
-export function MapPicker({ value, onChange }) {
+export function MapPicker({ value, onChange, t = (k) => k }) {
   const [draft, setDraft] = useState(value.address || '')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const find = () => { if (draft.trim().length > 3) { onChange({ address: draft.trim(), lat: null, lng: null }); setNote('') } }
   const here = () => {
-    if (!navigator.geolocation) { setNote('This browser cannot share your location. Type the address instead.'); return }
+    if (!navigator.geolocation) { setNote(t('This browser cannot share your location. Type the address instead.')); return }
     setBusy(true); setNote('')
     navigator.geolocation.getCurrentPosition(
       (p) => { setBusy(false); onChange({ address: draft.trim() || value.address, lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }) },
-      () => { setBusy(false); setNote('Location permission was not given. Type the address instead.') },
+      () => { setBusy(false); setNote(t('Location permission was not given. Type the address instead.')) },
       { enableHighAccuracy: true, timeout: 10000 },
     )
   }
   const q = locQuery(value)
   return (
     <div className="mappick">
-      <label className="field"><span>Shop address</span>
-        <textarea className="input" rows={2} value={draft} placeholder="House, road, area, city" onChange={(e) => setDraft(e.target.value)} onBlur={find} />
+      <label className="field"><span>{t('Shop address')}</span>
+        <textarea className="input" rows={2} value={draft} placeholder={t('House, road, area, city')} onChange={(e) => setDraft(e.target.value)} onBlur={find} />
       </label>
       <div className="btns" style={{ marginBottom: 8 }}>
-        <button className="btn ghost sm" onClick={find} disabled={draft.trim().length < 4}><I n="search" s={15} /> Find on map</button>
-        <button className="btn ghost sm" onClick={here} disabled={busy}><I n="pin" s={15} /> {busy ? 'Finding you…' : "I'm at my shop"}</button>
+        <button className="btn ghost sm" onClick={find} disabled={draft.trim().length < 4}><I n="search" s={15} /> {t('Find on map')}</button>
+        <button className="btn ghost sm" onClick={here} disabled={busy}><I n="pin" s={15} /> {t(busy ? 'Finding you…' : "I'm at my shop")}</button>
       </div>
       {note && <p className="tiny" style={{ color: 'var(--red)', marginBottom: 6 }}>{note}</p>}
-      <div className="mapframe">{q ? <iframe title="Shop location" src={mapsEmbed(value)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" /> : <div className="empty small">Type your address to see it on the map.</div>}</div>
-      {value.lat != null && <p className="tiny muted" style={{ marginTop: 4 }}>Exact pin from your phone: {value.lat}, {value.lng}</p>}
+      <div className="mapframe">{q ? <iframe title="Shop location" src={mapsEmbed(value)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" /> : <div className="empty small">{t('Type your address to see it on the map.')}</div>}</div>
+      {value.lat != null && <p className="tiny muted" style={{ marginTop: 4 }}>{t('Exact pin from your phone:')} {value.lat}, {value.lng}</p>}
     </div>
   )
 }

@@ -585,3 +585,10 @@ body{background:linear-gradient(180deg,#121416 0%,#1d252c 22%,#3f505d 45%,#6c7f8
 .mapframe iframe{width:100%;height:100%;border:0;display:block}
 .mappick textarea.input{resize:none;font:inherit}
 a.btn{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+/* shop phone before sign-in: same light top as the customer phone */
+.shopapp.guest .screen,.shopapp.guest .app-layer{background:var(--bg)}
+.shopapp.guest .statusbar{background:transparent;color:inherit}
+/* language switch on the sign-in screen */
+.lang-switch{display:flex;align-items:center;gap:4px;margin:-12px 0 12px auto;width:max-content;padding:3px 3px 3px 9px;border-radius:999px;background:rgba(83,104,120,.12);color:var(--sap)}
+.lang-switch button{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;color:inherit}
+.lang-switch button.on{background:var(--sap);color:var(--alab,#E5E4E2)}

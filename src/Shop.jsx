@@ -30,7 +30,7 @@ export default function Shop() {
   const t = useT('shop')
   const shopUser = useStore((s) => s.shopUser)
   const shopSms = useStore((s) => s.shopSms)
-  if (!shopUser) return <Phone shop banner={shopSms && { title: 'Messages · now', text: `Demo SMS: your ${APP_NAME} shop code is ${shopSms}. Don't share it with anyone.`, icon: 'msg', color: '#34c759' }}><Login side="shop" /></Phone>
+  if (!shopUser) return <Phone shop guest banner={shopSms && { title: 'Messages · now', text: `Demo SMS: your ${APP_NAME} shop code is ${shopSms}. Don't share it with anyone.`, icon: 'msg', color: '#34c759' }}><Login side="shop" /></Phone>
   const nav = [['queue', 'queue', 'Queue'], ['ledger', 'ledger', 'Ledger'], ['settings', 'gear', 'Shop'], ['profile', 'user', 'Profile']]
   const openJob = open && mine.find((j) => j.id === open)
   const focus = openJob?.status === 'approved' // print view: only this file on screen
@@ -360,7 +360,7 @@ function ShopProfile() {
             <button className="btn ghost sm" onClick={() => setMoving(true)}><I n="edit" s={15} /> {t('Moved shop? Change address')}</button>
           </>}
           {moving && <>
-            <MapPicker value={loc} onChange={setLoc} />
+            <MapPicker value={loc} onChange={setLoc} t={t} />
             <div className="btns" style={{ marginTop: 10 }}><button className="btn ghost sm" onClick={() => setMoving(false)}>{t('Cancel')}</button><button className="btn sm" disabled={!loc.address && loc.lat == null} onClick={saveLoc}>{t('Save new location')}</button></div>
           </>}
         </div>
