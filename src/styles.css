@@ -400,3 +400,57 @@ body{background:radial-gradient(900px 520px at 85% -10%,rgba(255,255,255,.55) 0,
 .shopapp .screen{background:#e6eef4}
 .shopapp .card,.shopapp .list-item,.shopapp .kpi{border-color:transparent}
 .chip.on{color:var(--peach)}
+
+/* ===== Only two colours: Cappuccino Foam #F6F3E8 + Quietude #BDD3E2, near-black text ===== */
+:root{ --q:#BDD3E2; --q-2:#a9c4d7; --foam:#F6F3E8; --sap:#1d2a33; --sap-2:#2c3d49; --peach:#F6F3E8; --sky:#BDD3E2; --line:#e2ddcf; --ink-2:#3a4852; --muted:#66727a }
+body{background:var(--q);color:var(--sap)}
+.logo-mark{background:var(--foam);color:var(--sap)}
+.seg{background:rgba(246,243,232,.5);border-color:rgba(29,42,51,.15)}
+.seg button.on{background:var(--foam);color:var(--sap);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tool-btn{border-color:rgba(29,42,51,.25)}
+.tool-btn:hover{background:rgba(246,243,232,.6)}
+.dot{background:var(--foam);box-shadow:0 0 0 1.5px var(--sap)}
+.guide{background:var(--foam);color:var(--sap)}
+.guide p.sub,.guide .facts{color:var(--muted)}
+.step{border-top-color:var(--line);color:var(--ink-2)}
+.step b,.step.done{color:var(--sap)}
+.step .n{border-color:var(--q-2);color:var(--sap)}
+.step.done .n{background:var(--q);border-color:var(--q);color:var(--sap)}
+.guide .facts{border-top-color:var(--line)}
+.phone{background:#1d2a33;box-shadow:0 40px 80px -30px rgba(29,42,51,.45),inset 0 0 0 2px #33444f}
+.statusbar .notch{background:#1d2a33}
+/* blocks: Quietude with dark text */
+.hero{background:var(--q);color:var(--sap)}
+.hero,.hero *{color:var(--sap)}
+.hero:after{background:var(--foam);opacity:.45}
+.btn,.btn.shop{background:var(--q);color:var(--sap)}
+.btn:hover{filter:brightness(.97)}
+.btn.ghost{background:transparent;border-color:var(--q-2);color:var(--sap)}
+.chip.on,.shopapp .chip.on{background:var(--q);border-color:var(--q);color:var(--sap)}
+.qa button{background:#fff}
+.qa .ico,.avatar,.ai-tag{background:var(--q);color:var(--sap)}
+.alert.green{background:var(--q);color:var(--sap)}
+.alert.blue{background:#e6eef4;color:var(--sap)}
+.pill.blue{background:#e6eef4;color:var(--sap)}
+.spin{border-color:var(--foam);border-top-color:var(--q-2)}
+.nav button.on svg{background:var(--q)}
+.pin .pb{background:var(--q);color:var(--sap)}.pin .pt{border-top-color:var(--q)}
+.banner{background:var(--foam);color:var(--sap)}
+.banner .ic{background:var(--q)!important;color:var(--sap)}
+.banner .t{color:var(--muted)}
+.back{border-color:var(--q-2)}
+.drop{border-color:var(--q-2)}
+.drop:hover{background:#e6eef4}
+.cv-paper .c{border-bottom-color:var(--q)}
+/* shop app */
+.shopapp .screen{background:#e6eef4}
+.shopapp .statusbar,.shopapp .appbar{background:var(--q);color:var(--sap)}
+.shopapp .appbar h2,.shop-head small{color:var(--sap)}
+.shopapp .back{border-color:var(--sap);color:var(--sap)}
+.duty{background:rgba(246,243,232,.6);color:var(--sap)}
+.switch{background:#9fb0bc}.switch.on{background:var(--sap)}.switch.on:after{background:var(--foam)}
+.shopapp .card[style]{background:var(--foam)!important;color:var(--sap)!important}
+.printer .pr-body{background:var(--sap)}
+.tagline{color:var(--ink-2);opacity:1}
+.foot,.foot a{color:var(--ink-2)}
+.appbar h2{font-size:19px}
