@@ -558,3 +558,8 @@ body{background:linear-gradient(180deg,#121416 0%,#1d252c 22%,#3f505d 45%,#6c7f8
 .intro.falling .intro-printer svg{animation:printer-nudge .35s ease-out}
 @keyframes printer-nudge{0%{transform:translateY(0)}40%{transform:translateY(-3px)}100%{transform:translateY(0)}}
 .intro.falling .intro-cta{animation:none;opacity:.6}
+
+/* darker, higher-contrast silver on the wordmark */
+.intro-word,.screen .logo{background:linear-gradient(180deg,#b9bfc5 0%,#6f767d 28%,#2b2f34 48%,#0f1114 56%,#4a5056 72%,#9aa1a8 86%,#3d4248 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 rgba(255,255,255,.85)) drop-shadow(0 1.5px 1.5px rgba(0,0,0,.45))}
+.screen .logo .logo-mark{-webkit-background-clip:border-box;background-clip:border-box;color:var(--onyx)}
+.intro-sub{color:#2f353b}
