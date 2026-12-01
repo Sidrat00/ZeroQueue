@@ -393,3 +393,10 @@ body{background:radial-gradient(900px 520px at 85% -10%,rgba(255,255,255,.55) 0,
 .shopapp .screen{background:var(--peach-2)}
 .shopapp .pill.blue{background:#fff}
 .step.done{color:var(--peach)}
+
+/* ===== Cappuccino Foam #F6F3E8 + Quietude #BDD3E2, garnet for text/buttons ===== */
+:root{ --sky:#BDD3E2; --peach:#F6F3E8; --peach-2:#efeadb; --peach-3:#F6F3E8; --line:#e3dccb; --muted:#76665f }
+.qa button{background:#fff;border:1px solid var(--line)}
+.shopapp .screen{background:#e6eef4}
+.shopapp .card,.shopapp .list-item,.shopapp .kpi{border-color:transparent}
+.chip.on{color:var(--peach)}
