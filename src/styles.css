@@ -456,20 +456,3 @@ body{background:var(--q);color:var(--sap)}
 .appbar h2{font-size:19px}
 .hero h3,.hero p{color:var(--sap)}
 .hero>*{position:relative;z-index:1}
-
-/* ===== Opening animation: paper printing "ZeroQueue" ===== */
-.splash{position:absolute;inset:0;z-index:60;overflow:hidden;background:radial-gradient(120% 70% at 50% 35%,#3a3a3a 0,#161616 60%,#0b0b0b 100%);animation:sp-out .8s ease 3.3s forwards;cursor:pointer}
-.sp-printer{position:absolute;left:-10%;right:-10%;top:-2%;height:30%;background:linear-gradient(180deg,#0d0d0d 0,#262626 70%,#1a1a1a 100%);transform:rotate(-14deg);transform-origin:left top;box-shadow:0 12px 30px rgba(0,0,0,.7);z-index:3}
-.sp-slot{position:absolute;left:8%;right:8%;bottom:10%;height:6px;background:#050505;border-radius:3px;box-shadow:0 1px 0 rgba(255,255,255,.08)}
-.sp-paper-wrap{position:absolute;inset:0;perspective:900px;z-index:2}
-.sp-paper{position:absolute;left:-6%;width:118%;top:6%;height:66%;background:linear-gradient(170deg,#f4f4f4 0,#dcdcdc 55%,#cfcfcf 100%);transform-origin:50% 0;transform:rotate(-14deg) rotateX(24deg) translateY(-70%);box-shadow:0 30px 40px -10px rgba(0,0,0,.6);display:flex;flex-direction:column;justify-content:space-around;align-items:center;padding:22% 0 10%;animation:sp-feed 2.6s cubic-bezier(.25,.7,.3,1) .25s forwards;border-radius:2px}
-.sp-paper:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.08),transparent 30%,transparent 70%,rgba(0,0,0,.12));pointer-events:none}
-.sp-line{font-family:'Unbounded',sans-serif;font-weight:600;font-size:40px;letter-spacing:.01em;color:#222;filter:blur(1.1px);text-shadow:0 3px 2px rgba(40,40,40,.45),0 7px 4px rgba(40,40,40,.25),0 12px 6px rgba(40,40,40,.12);animation:sp-sharp 2.6s ease .25s forwards}
-.sp-line:nth-child(2){margin-left:22%}.sp-line:nth-child(3){margin-left:-18%}.sp-line:nth-child(4){margin-left:30%}
-.sp-tray{position:absolute;left:-10%;right:-10%;bottom:-4%;height:34%;background:linear-gradient(170deg,#1c1c1c,#050505);transform:rotate(-14deg);transform-origin:right bottom;z-index:1;box-shadow:inset 0 8px 20px rgba(0,0,0,.8)}
-.sp-tag{position:absolute;left:0;right:0;bottom:7%;text-align:center;color:rgba(255,255,255,.75);font-size:13px;letter-spacing:.14em;text-transform:uppercase;z-index:4;opacity:0;animation:sp-fade .8s ease 1.9s forwards}
-@keyframes sp-feed{to{transform:rotate(-14deg) rotateX(24deg) translateY(4%)}}
-@keyframes sp-sharp{70%{filter:blur(1.1px)}to{filter:blur(.2px);text-shadow:0 -2px 2px rgba(40,40,40,.2)}}
-@keyframes sp-fade{to{opacity:1}}
-@keyframes sp-out{to{opacity:0;visibility:hidden}}
-@media (prefers-reduced-motion:reduce){.splash{animation-duration:.01s;animation-delay:1.2s}.sp-paper,.sp-line,.sp-tag{animation-duration:.01s}}
