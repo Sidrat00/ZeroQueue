@@ -198,7 +198,7 @@ function Ledger() {
     <>
       <ShopHeader title="Today's ledger" />
       <div className="body" style={{ paddingTop: 12 }}>
-        <div className="card" style={{ background: 'var(--shop)', color: '#fff' }}>
+        <div className="card" style={{ background: 'var(--shop)', color: 'var(--peach)' }}>
           <div className="small" style={{ opacity: 0.75 }}>{new Date(now()).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</div>
           <div className="price-big">{taka(cash + bkash)}</div>
           <div className="small" style={{ opacity: 0.75 }}>earned today, recorded automatically</div>

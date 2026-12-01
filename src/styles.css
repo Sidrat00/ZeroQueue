@@ -227,31 +227,113 @@ textarea.input{resize:vertical;min-height:64px;font-size:14px}
   .cv-print{position:fixed;left:0;top:0;width:100%;box-shadow:none;font-size:12px}
 }
 
-/* ===== Brand palette: Sceptre Red #4D0E12 · Cerulean Blue #A5BCD6 · Transparent Yellow #F5EFC6 ===== */
+/* ===== Brand: Sapphire #051F45 · Desert Peach #F2C4CD ===== */
 :root{
-  --brand:#4D0E12; --brand-2:#6b1a1f; --brand-soft:#F5EFC6; --ink:#4D0E12; --ink-2:#5c2a2d; --muted:#7f6264;
-  --line:#e8dfc8; --bg:#FBF8E8; --shop:#4D0E12; --shop-2:#6b1a1f; --blue:#3f5f86; --blue-soft:#e4ecf5;
+  --sap:#051F45; --sap-2:#0d2f63; --peach:#F2C4CD; --peach-2:#f8dde2; --peach-3:#fdf1f3;
+  --brand:var(--sap); --brand-2:var(--sap-2); --brand-soft:var(--peach-2); --ink:var(--sap); --ink-2:#2b3f63; --muted:#5f6c86;
+  --line:#efd6db; --bg:var(--peach-3); --shop:var(--sap); --shop-2:var(--sap-2); --blue:var(--sap); --blue-soft:var(--peach-2);
+  --serif:'DM Serif Display',Georgia,serif;
 }
-body{background:radial-gradient(1100px 600px at 5% -10%,#d3e0ee 0,transparent 60%),radial-gradient(900px 600px at 100% 0,#F5EFC6 0,transparent 55%),#f5f1e4}
-.logo-mark{background:#4D0E12;box-shadow:0 4px 12px rgba(77,14,18,.3)}
-.seg button.on{background:#4D0E12}
-.hero{background:linear-gradient(135deg,#4D0E12,#6b1a1f)}
-.hero:after{background:rgba(165,188,214,.22)}
-.qa .ico{background:#A5BCD6;color:#4D0E12}
-.chip.on{border-color:#4D0E12;background:#F5EFC6;color:#4D0E12}
-.shopapp .chip.on{border-color:#4D0E12;background:#A5BCD6;color:#4D0E12}
-.shopapp .screen{background:#eef3f8}
-.shopapp .back{color:#4D0E12}
-.avatar{background:#6b1a1f}
-.step.done .n{background:#4D0E12;border-color:#4D0E12}
-.dot{background:#A5BCD6;box-shadow:0 0 0 2px #4D0E12}.dot.shop{background:#4D0E12;box-shadow:none}
-.pin .pb{background:#4D0E12}.pin .pt{border-top-color:#4D0E12}
-.ai-tag{color:#4D0E12;background:#A5BCD6}
-.spin{border-color:#A5BCD6;border-top-color:#4D0E12}
-.alert.blue{background:#e4ecf5;color:#263f5e}
-.alert.green{background:#F5EFC6;color:#4D0E12}
-.pill.blue{background:#e4ecf5;color:#3f5f86}
-.drop{border-color:#A5BCD6}
-.drop:hover{background:#F5EFC6;border-color:#4D0E12}
-.receipt,.card{color:var(--ink)}
-.me{background:#3f5f86}
+body{background:radial-gradient(900px 520px at 85% -10%,rgba(242,196,205,.28) 0,transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(242,196,205,.16) 0,transparent 60%),var(--sap);color:var(--peach)}
+.logo{font-family:var(--serif);font-weight:400;font-size:27px;letter-spacing:0;color:var(--peach)}
+.logo-mark{background:var(--peach);color:var(--sap);box-shadow:none;border-radius:50%}
+.tagline{color:rgba(242,196,205,.75);font-style:italic;font-family:var(--serif);font-size:16px}
+.seg{background:rgba(242,196,205,.12);border:1px solid rgba(242,196,205,.3);box-shadow:none}
+.seg button{color:var(--peach)}
+.seg button.on{background:var(--peach);color:var(--sap)}
+.tool-btn{background:transparent;border:1px solid rgba(242,196,205,.45);color:var(--peach);box-shadow:none}
+.tool-btn:hover{background:rgba(242,196,205,.12);border-color:var(--peach)}
+.col-label{color:var(--peach);font-family:var(--serif);font-weight:400;font-size:17px}
+.dot{background:var(--peach)}.dot.shop{background:transparent;box-shadow:inset 0 0 0 2px var(--peach)}
+.guide{background:var(--peach);border:0;color:var(--sap);box-shadow:0 20px 50px -20px rgba(0,0,0,.5)}
+.guide h3{font-family:var(--serif);font-weight:400;font-size:26px;line-height:1.1;margin-bottom:8px}
+.guide p.sub,.guide .facts{color:#3b4d70}
+.step{border-top-color:rgba(5,31,69,.18);color:#2b3f63}
+.step .n{border-color:rgba(5,31,69,.35);color:var(--sap)}
+.step.done .n{background:var(--sap);border-color:var(--sap);color:var(--peach)}
+.foot{color:rgba(242,196,205,.7)}.foot a{color:var(--peach)}
+.phone{background:#020b19;box-shadow:0 40px 80px -30px rgba(0,0,0,.7),0 0 0 1.5px rgba(242,196,205,.35),inset 0 0 0 2px #1a2740}
+.statusbar .notch{background:#020b19}
+
+/* headings */
+.appbar h2,.hero h3,.sheet h3,.card h4,.price-big,.kpi .v,.empty b{font-family:var(--serif);font-weight:400;letter-spacing:0}
+.appbar h2{font-size:27px}
+.card h4{font-size:19px}
+.sheet h3{font-size:24px}
+.price-big{font-size:38px}
+.kpi .v{font-size:24px}
+.section-t{color:var(--sap);opacity:.7;letter-spacing:.14em;font-size:11px}
+
+/* buttons: pills */
+.btn{border-radius:999px;background:var(--sap);color:var(--peach);padding:14px 20px;letter-spacing:.01em}
+.btn.ghost{background:transparent;color:var(--sap);border:1.5px solid var(--sap)}
+.btn.shop{background:var(--sap);color:var(--peach)}
+.btn.sm{border-radius:999px}
+.back{border:1.5px solid var(--sap);background:transparent;color:var(--sap)}
+.chip{border-radius:999px;border:1.5px solid var(--line);padding:8px 14px}
+.chip.on,.shopapp .chip.on{background:var(--sap);border-color:var(--sap);color:var(--peach)}
+.stepper{border-radius:999px;border-color:var(--sap)}
+.input{border-radius:14px;border-color:var(--line)}
+.input:focus{border-color:var(--sap)}
+
+/* customer surfaces */
+.card,.list-item,.kpi,.receipt{box-shadow:none;border:1px solid var(--line)}
+.list-item:hover{box-shadow:none;border-color:var(--peach)}
+.hero{background:var(--sap);color:var(--peach);border-radius:24px;padding:22px 20px}
+.hero h3{font-size:30px;line-height:1.05;margin-bottom:8px;color:var(--peach)}
+.hero p{color:var(--peach);opacity:.85}
+.hero:after{background:var(--peach);opacity:.18;width:200px;height:200px;right:-70px;top:-90px}
+.qa button{background:var(--peach);box-shadow:none;color:var(--sap);border-radius:20px}
+.qa .ico{background:var(--sap);color:var(--peach);border-radius:50%}
+.avatar{background:var(--sap);color:var(--peach);border-radius:50%;font-family:var(--serif);font-weight:400;font-size:19px}
+.ai-tag{background:var(--sap);color:var(--peach);border-radius:999px}
+.spin{border-color:var(--peach);border-top-color:var(--sap)}
+.alert{border-radius:16px}
+.alert.blue{background:var(--peach-2);color:var(--sap)}
+.alert.green{background:var(--sap);color:var(--peach)}
+.pill.blue{background:var(--peach-2);color:var(--sap)}
+.drop{border-color:var(--peach);border-radius:24px}
+.drop:hover{background:var(--peach-2);border-color:var(--sap)}
+.tl:before,.shopapp .tl:before{background:var(--sap)}
+.qline.total{font-family:var(--serif);font-weight:400;font-size:20px}
+.match div{border-radius:16px}
+.match b{font-family:var(--serif);font-weight:400;font-size:17px}
+.sheet{background:var(--peach-3)}
+.thumb{border-radius:10px}
+.map{border-radius:22px;box-shadow:none;border:1px solid var(--line)}
+.pin .pb{background:var(--sap);color:var(--peach);border-radius:999px}.pin .pt{border-top-color:var(--sap)}
+.pin.sel .pb{box-shadow:0 0 0 4px var(--peach),0 4px 10px rgba(0,0,0,.25);outline-color:var(--sap)}
+.me{background:#e0607a}
+.receipt{background:#fff}
+.cv-paper h1{color:var(--sap);font-family:var(--serif);font-weight:400;font-size:24px}
+.cv-paper h5{color:var(--sap)}
+.cv-paper .c{border-bottom-color:var(--peach);border-bottom-width:3px}
+
+/* bottom nav with peach indicator */
+.nav{border-top:1px solid var(--line)}
+.nav button{padding:4px 14px;border-radius:999px}
+.nav button.on,.shopapp .nav button.on{color:var(--sap)}
+.nav button.on svg{background:var(--peach);border-radius:999px;padding:3px 12px;box-sizing:content-box;margin:-3px -12px}
+
+/* banner */
+.banner{background:var(--sap);color:var(--peach);box-shadow:0 14px 30px rgba(5,31,69,.4)}
+.banner .ic{background:var(--peach)!important;color:var(--sap);border-radius:50%}
+.banner .t{color:rgba(242,196,205,.75)}
+
+/* shop app: full-bleed sapphire header, peach body */
+.shopapp .screen{background:var(--peach-2)}
+.shopapp .statusbar,.shopapp .appbar{background:var(--sap);color:var(--peach)}
+.shopapp .appbar{padding-bottom:20px;border-radius:0 0 28px 28px}
+.shopapp .appbar h2{color:var(--peach)}
+.shopapp .back{border-color:var(--peach);color:var(--peach);background:transparent}
+.shop-head small{color:var(--peach);opacity:.75;font-family:var(--serif);font-style:italic;font-size:14px}
+.duty{background:rgba(242,196,205,.15);color:var(--peach)}
+.switch.on{background:var(--peach)}
+.switch.on:after{background:var(--sap)}
+.shopapp .card,.shopapp .list-item,.shopapp .kpi{border-color:transparent}
+.printer .pr-body{background:var(--sap)}.printer .pr-body:before{background:var(--sap-2)}
+/* wordmark */
+.logo{font-family:'Unbounded',var(--serif),sans-serif;font-weight:600;font-size:22px;letter-spacing:-.01em}
+.screen,.sheet,.card,.list-item,.kpi,.receipt,.input{color:var(--sap)}
+.hero,.hero *{color:var(--peach)}
+.shopapp .card[style]{color:var(--peach)}
