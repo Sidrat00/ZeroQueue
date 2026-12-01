@@ -1,0 +1,265 @@
+import { useCallback, useMemo, useState } from 'react'
+import { useStore, setState, getState, updateJob, now, taka, fmtTime, maskPhone, fileGone, SHOP_ID } from './store'
+import { Phone, AppBar, I, Pill, Alert, Chips, Thumb, Switch, useJobWatcher, Countdown } from './ui'
+import { settingsText } from './ai'
+
+const SHOP_STATUS = {
+  sent: ['New: check and send summary', 'amber'], summary: ['Waiting for customer OK', 'blue'], undone: ['Sent back to customer', 'red'],
+  approved: ['Customer OK: print now', 'green'], printed: ['Printed: take payment', 'amber'], paid: ['Paid', 'gray'], cancelled: ['Cancelled', 'gray'],
+}
+const ShopPill = ({ s }) => <span className={'pill ' + SHOP_STATUS[s][1]}>{SHOP_STATUS[s][0]}</span>
+
+export default function Shop() {
+  const jobs = useStore((s) => s.jobs)
+  const mine = useMemo(() => jobs.filter((j) => j.shopId === SHOP_ID), [jobs])
+  const [tab, setTab] = useState('queue')
+  const [open, setOpen] = useState(null)
+  const describe = useCallback((j, prev) => {
+    const who = `${j.customer.name} ${maskPhone(j.customer.phone)}`
+    if (j.status === 'sent') return { title: prev?.startsWith('undone') ? 'Job resent' : 'New print job', text: `${who} sent “${j.file.name}” · ${taka(j.price)}`, icon: 'printer' }
+    if (j.status === 'approved') return { title: 'Customer approved', text: `${who} said OK. You can print now.`, icon: 'check', color: 'var(--green)' }
+    if (j.status === 'printed' && j.paymentChoice) return { title: 'Payment', text: j.paymentChoice === 'bkash' ? `${who} sent ${taka(j.price)} by bKash (${j.txn}). Check and confirm.` : `${who} will pay ${taka(j.price)} cash.`, icon: 'cash', color: j.paymentChoice === 'bkash' ? '#e2136e' : undefined }
+    if (j.status === 'cancelled') return { title: 'Job cancelled', text: `${who} cancelled “${j.file.name}”.`, icon: 'x', color: 'var(--red)' }
+    return null
+  }, [])
+  const [banner, setBanner] = useJobWatcher(mine, describe)
+  const needs = mine.filter((j) => ['sent', 'approved'].includes(j.status) || (j.status === 'printed' && j.paymentChoice)).length
+  const nav = [['queue', 'queue', 'Queue'], ['ledger', 'ledger', 'Ledger'], ['settings', 'gear', 'Shop']]
+  return (
+    <Phone shop banner={banner} onBanner={() => { if (banner?.jobId) { setTab('queue'); setOpen(banner.jobId) } setBanner(null) }}>
+      {open ? <JobDetail id={open} onBack={() => setOpen(null)} /> : tab === 'queue' ? <Queue onOpen={setOpen} /> : tab === 'ledger' ? <Ledger /> : <Settings />}
+      <div className="nav">
+        {nav.map(([k, ic, l]) => (
+          <button key={k} className={tab === k && !open ? 'on' : ''} onClick={() => { setTab(k); setOpen(null) }}>
+            <I n={ic} s={22} />{l}{k === 'queue' && needs > 0 && <span className="badge-dot">{needs}</span>}
+          </button>
+        ))}
+      </div>
+    </Phone>
+  )
+}
+
+function ShopHeader({ title }) {
+  const shop = useStore((s) => s.shops.find((x) => x.id === SHOP_ID))
+  const toggle = () => setState((s) => ({ shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, open: !x.open } : x)) }))
+  return (
+    <AppBar>
+      <div className="shop-head"><small>{shop.name}</small><h2 style={{ fontSize: 20 }}>{title}</h2></div>
+      <div className="duty"><Switch on={shop.open} onClick={toggle} />{shop.open ? 'On duty' : 'Off duty'}</div>
+    </AppBar>
+  )
+}
+
+function Queue({ onOpen }) {
+  const jobs = useStore((s) => s.jobs)
+  const today = jobs.filter((j) => j.shopId === SHOP_ID && !j.archived).sort((a, b) => b.createdAt - a.createdAt)
+  const action = today.filter((j) => ['sent', 'approved', 'printed'].includes(j.status))
+  const waiting = today.filter((j) => ['summary', 'undone'].includes(j.status))
+  const done = today.filter((j) => ['paid', 'cancelled'].includes(j.status))
+  const Row = (j) => (
+    <button key={j.id} className="list-item" onClick={() => onOpen(j.id)}>
+      <div className="avatar">{j.customer.name[0]}</div>
+      <div className="grow">
+        <div className="between"><span className="bold">{j.customer.name} <span className="muted">{maskPhone(j.customer.phone)}</span></span><span className="tiny muted">{fmtTime(j.createdAt)}</span></div>
+        <div className="small ell">{j.file.name} · {j.file.pages}p</div>
+        <div className="between" style={{ marginTop: 5 }}><ShopPill s={j.status} /><b>{taka(j.price)}</b></div>
+      </div>
+    </button>
+  )
+  return (
+    <>
+      <ShopHeader title="Today's queue" />
+      <div className="body" style={{ paddingTop: 12 }}>
+        {action.length > 0 && <div className="section-t" style={{ marginTop: 0 }}>Needs you · {action.length}</div>}
+        {action.map(Row)}
+        {waiting.length > 0 && <div className="section-t">Waiting for customer</div>}
+        {waiting.map(Row)}
+        {done.length > 0 && <div className="section-t">Done today</div>}
+        {done.map(Row)}
+        {!today.length && <div className="empty">No jobs yet today.</div>}
+      </div>
+    </>
+  )
+}
+
+const REASONS = ['File is blurry, please send a clearer one', 'Page count does not match, please check the file', 'Certificate paper is out of stock today', 'Colour ink is low, can you print in B/W?']
+
+function JobDetail({ id, onBack }) {
+  const job = useStore((s) => s.jobs.find((j) => j.id === id))
+  const shop = useStore((s) => s.shops.find((x) => x.id === SHOP_ID))
+  const [undo, setUndo] = useState(false)
+  const [reason, setReason] = useState(REASONS[0])
+  const [printing, setPrinting] = useState(false)
+  const [picked, setMethod] = useState(null)
+  if (!job) return null
+  const method = picked || job.paymentChoice || null
+  const gone = fileGone(job)
+  const print = () => {
+    setPrinting(true)
+    setTimeout(() => {
+      const t = now()
+      updateJob(job.id, { status: 'printed', printedAt: t, fileExpiresAt: t + 24 * 3600e3 }, `Printed on ${shop.printer.split(' via')[0]}`)
+      setPrinting(false)
+    }, 2600)
+  }
+  return (
+    <>
+      <AppBar onBack={onBack}>
+        <div className="shop-head"><small>Job #{job.code}</small><h2 style={{ fontSize: 19 }}>{job.customer.name} {maskPhone(job.customer.phone)}</h2></div>
+      </AppBar>
+      <div className="body" style={{ paddingTop: 12 }}>
+        <div style={{ marginBottom: 10 }}><ShopPill s={job.status} /></div>
+        <div className="card">
+          <div className="row top">
+            <Thumb src={job.file.thumb} gone={gone} />
+            <div className="grow">
+              <div className="bold">{job.file.name}</div>
+              <div className="small muted">{job.file.type} · {job.file.pages} pages · {job.file.colorPages} colour</div>
+              <div className="small" style={{ marginTop: 4 }}>{settingsText(job.settings)}</div>
+            </div>
+          </div>
+          {job.quote && <>
+            <div className="dashed" />
+            {job.quote.lines.map((l, i) => <div className="qline" key={i}><span>{l.qty} × {l.label} @ {taka(l.rate)}</span><span>{taka(l.amount)}</span></div>)}
+            <div className="qline total"><span>Total · {job.quote.sheets} sheets</span><span>{taka(job.price)}</span></div>
+          </>}
+        </div>
+        {job.file.warnings?.length > 0 && !['paid', 'cancelled'].includes(job.status) && <Alert tone="amber" icon="spark">AI check: {job.file.warnings.join(' ')}</Alert>}
+
+        {job.status === 'sent' && !undo && (
+          <>
+            <button className="btn shop" onClick={() => updateJob(job.id, { status: 'summary' }, 'Shop sent the summary')}><I n="send" s={17} /> Send summary to customer</button>
+            <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setUndo(true)}><I n="undo" s={17} /> Undo, something's wrong</button>
+          </>
+        )}
+        {undo && (
+          <div className="card">
+            <h4>Why are you sending it back?</h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+              {REASONS.map((r) => <button key={r} className={'chip' + (reason === r ? ' on' : '')} style={{ textAlign: 'left' }} onClick={() => setReason(r)}>{r}</button>)}
+            </div>
+            <div className="btns"><button className="btn ghost sm" onClick={() => setUndo(false)}>Back</button><button className="btn danger sm" onClick={() => { updateJob(job.id, { status: 'undone', undoReason: reason }, `Shop sent it back: ${reason}`); setUndo(false) }}>Send back</button></div>
+          </div>
+        )}
+        {job.status === 'summary' && <Alert tone="blue" icon="clock">Summary sent. Waiting for the customer to tap OK. Nothing prints before that.</Alert>}
+        {job.status === 'undone' && <Alert tone="red" icon="undo">Sent back: {job.undoReason}</Alert>}
+        {job.status === 'approved' && !printing && (
+          <>
+            <Alert tone="green" icon="check">Customer approved the summary. Both sides have confirmed.</Alert>
+            <button className="btn shop" onClick={print}><I n="printer" s={17} /> Approve and print</button>
+          </>
+        )}
+        {printing && (
+          <div className="printer">
+            <div className="pr-body"><div className="pr-light" /></div>
+            <div className="pr-slot"><div className="paper" /></div>
+            <div className="bold">Printing {job.quote?.sheets ?? ''} sheets…</div>
+            <div className="small muted">{shop.printer}</div>
+          </div>
+        )}
+        {job.status === 'printed' && (
+          <div className="card">
+            <h4>Take payment · {taka(job.price)}</h4>
+            {job.paymentChoice === 'bkash' && <Alert tone="blue" icon="info">Customer says they paid by bKash. TrxID <b>{job.txn}</b>. Check it in your bKash app, then confirm.</Alert>}
+            {job.paymentChoice === 'cash' && <Alert tone="blue" icon="info">Customer will pay cash at the counter.</Alert>}
+            {!job.paymentChoice && <p className="small muted" style={{ marginBottom: 8 }}>The customer hasn't picked a payment method yet. You can still take cash.</p>}
+            <Chips value={method} onChange={setMethod} options={[['cash', 'Cash'], ['bkash', 'bKash']]} />
+            <button className="btn shop" style={{ marginTop: 10 }} disabled={!method} onClick={() => updateJob(job.id, { status: 'paid', paidAt: now(), payment: method }, `Payment confirmed (${method === 'bkash' ? 'bKash' : 'cash'}) and saved to ledger`)}>Confirm payment</button>
+          </div>
+        )}
+        {job.status === 'paid' && (
+          <div className="card flat">
+            <div className="row"><span style={{ color: gone ? 'var(--green)' : 'var(--amber)' }}><I n={gone ? 'check' : 'clock'} s={18} /></span>
+              <div className="small">{gone ? <><b>File deleted.</b> Only the receipt is kept: file name, pages, type, time, date and customer.</> : <>Paid by {job.payment === 'bkash' ? 'bKash' : 'cash'} and saved to the ledger. The file auto-deletes in <b><Countdown to={job.fileExpiresAt} /></b>.</>}</div>
+            </div>
+          </div>
+        )}
+        <div className="section-t">Timeline</div>
+        <div className="timeline">{job.log.map((l, i) => <div className="tl" key={i}><b>{fmtTime(l.t)}</b> · {l.label}</div>)}</div>
+      </div>
+    </>
+  )
+}
+
+function Ledger() {
+  const jobs = useStore((s) => s.jobs)
+  const days = useStore((s) => s.closedDays)
+  const paid = jobs.filter((j) => j.shopId === SHOP_ID && j.status === 'paid' && !j.archived).sort((a, b) => b.paidAt - a.paidAt)
+  const cash = paid.filter((j) => j.payment === 'cash').reduce((t, j) => t + j.price, 0)
+  const bkash = paid.filter((j) => j.payment === 'bkash').reduce((t, j) => t + j.price, 0)
+  const close = () => {
+    const s = getState()
+    setState({
+      closedDays: [{ date: new Date(now()).toDateString(), jobs: paid.length, cash, bkash }, ...s.closedDays],
+      jobs: s.jobs.map((j) => (j.shopId === SHOP_ID && j.status === 'paid' && !j.archived ? { ...j, archived: true } : j)),
+    })
+  }
+  return (
+    <>
+      <ShopHeader title="Today's ledger" />
+      <div className="body" style={{ paddingTop: 12 }}>
+        <div className="card" style={{ background: 'var(--shop)', color: '#fff' }}>
+          <div className="small" style={{ opacity: 0.75 }}>{new Date(now()).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+          <div className="price-big">{taka(cash + bkash)}</div>
+          <div className="small" style={{ opacity: 0.75 }}>earned today, recorded automatically</div>
+        </div>
+        <div className="kpis">
+          <div className="kpi"><div className="v">{paid.length}</div><div className="l">Jobs</div></div>
+          <div className="kpi"><div className="v">{taka(cash)}</div><div className="l">Cash</div></div>
+          <div className="kpi"><div className="v" style={{ color: '#e2136e' }}>{taka(bkash)}</div><div className="l">bKash</div></div>
+        </div>
+        {paid.map((j) => (
+          <div key={j.id} className="list-item">
+            <div className="grow">
+              <div className="between"><span className="bold small">{j.customer.name} {maskPhone(j.customer.phone)}</span><b>{taka(j.price)}</b></div>
+              <div className="tiny muted ell">{fmtTime(j.paidAt)} · {j.file.name} · {j.file.pages}p × {j.settings.copies} · {j.payment === 'bkash' ? `bKash ${j.txn || ''}` : 'Cash'}</div>
+            </div>
+          </div>
+        ))}
+        {!paid.length && <div className="empty">No payments yet today.</div>}
+        <button className="btn ghost" style={{ margin: '6px 0 4px' }} disabled={!paid.length} onClick={close}>End the day and save</button>
+        <div className="section-t">Past days</div>
+        {days.map((d, i) => (
+          <div key={i} className="list-item">
+            <div className="grow"><div className="bold small">{new Date(d.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</div><div className="tiny muted">{d.jobs} jobs · cash {taka(d.cash)} · bKash {taka(d.bkash)}</div></div>
+            <b>{taka(d.cash + d.bkash)}</b>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+function Settings() {
+  const shop = useStore((s) => s.shops.find((x) => x.id === SHOP_ID))
+  const upd = (patch) => setState((s) => ({ shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, ...patch } : x)) }))
+  const rate = (k, v) => upd({ rates: { ...shop.rates, [k]: Math.max(0, +v || 0) } })
+  const R = [['bw', 'B/W page'], ['color', 'Colour page'], ['bwDouble', 'B/W double-sided, per side'], ['colorDouble', 'Colour double-sided, per side'], ['certificate', 'Certificate paper'], ['photo', 'Photo paper'], ['passport', 'Passport photo set (4)'], ['stamp', 'Stamp photo set (8)'], ['legalExtra', 'Legal paper extra']]
+  return (
+    <>
+      <ShopHeader title="Shop setup" />
+      <div className="body" style={{ paddingTop: 12 }}>
+        <div className="card">
+          <div className="row"><span style={{ color: 'var(--shop)' }}><I n="printer" /></span><div className="grow"><div className="bold small">{shop.printer}</div><div className="tiny muted">No PC needed. This phone sends jobs over Wi-Fi.</div></div><Pill tone="green">Ready</Pill></div>
+        </div>
+        <div className="card">
+          <h4>Price list</h4>
+          <p className="tiny muted" style={{ marginBottom: 8 }}>Set once. Every quote uses these rates. Try changing one and get a new quote on the customer phone.</p>
+          {R.map(([k, l]) => (
+            <div key={k} className="between" style={{ padding: '5px 0' }}>
+              <span className="small">{l}</span>
+              <div className="row" style={{ gap: 4 }}><span className="muted">৳</span><input className="input" type="number" step="0.5" style={{ width: 76, padding: '7px 9px', fontSize: 14 }} value={shop.rates[k]} onChange={(e) => rate(k, e.target.value)} /></div>
+            </div>
+          ))}
+        </div>
+        <div className="card">
+          <h4>Shop details</h4>
+          <dl className="kv"><dt>Address</dt><dd>{shop.address}</dd><dt>Phone</dt><dd>{shop.phone}</dd><dt>bKash</dt><dd>{shop.bkash}</dd><dt>Rating</dt><dd>★ {shop.rating} ({shop.ratings})</dd></dl>
+        </div>
+        <div className="card flat">
+          <div className="row top"><span style={{ color: 'var(--shop)' }}><I n="lock" s={18} /></span><p className="small muted">Customer files delete automatically 24 hours after printing, or sooner if the customer deletes them. You only keep receipts. Customers appear with a hidden number, like “Nafisa ••• 217”.</p></div>
+        </div>
+      </div>
+    </>
+  )
+}

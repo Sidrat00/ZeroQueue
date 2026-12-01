@@ -1,0 +1,747 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY } from './store'
+import { APP_NAME, OTP_DEMO, TAGLINE } from './config'
+import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown } from './ui'
+import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText } from './ai'
+import { cleanScan, samplePhoto } from './scan'
+import { CV_QUESTIONS, CV_SAMPLE, writeCV } from './cv'
+
+const base = import.meta.env.BASE_URL
+
+export default function Customer() {
+  const user = useStore((s) => s.user)
+  const sms = useStore((s) => s.sms)
+  const jobs = useStore((s) => s.jobs)
+  const mine = useMemo(() => jobs.filter((j) => j.mine), [jobs])
+  const [stack, setStack] = useState([{ s: 'home' }])
+  const [tab, setTab] = useState('home')
+  const cur = stack[stack.length - 1]
+  const go = (s, p = {}) => setStack((st) => [...st, { s, ...p }])
+  const back = () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st))
+  const reset = (s, p = {}) => setStack([{ s, ...p }])
+  const switchTab = (t) => { setTab(t); reset(t) }
+
+  const describe = useCallback((j, prev) => {
+    if (!prev) return null
+    const shop = getState().shops.find((s) => s.id === j.shopId)?.name
+    if (j.status === 'summary') return { title: shop, text: 'Your job summary is ready. Tap to check and approve it.', icon: 'receipt' }
+    if (j.status === 'undone') return { title: shop, text: `The shop sent your job back: ${j.undoReason}`, icon: 'undo', color: 'var(--red)' }
+    if (j.status === 'printed') return { title: shop, text: 'Printed and ready at the counter. Tap to pay.', icon: 'printer' }
+    if (j.status === 'paid') return { title: shop, text: `Payment of ${taka(j.price)} confirmed. Receipt saved.`, icon: 'check' }
+    return null
+  }, [])
+  const [banner, setBanner] = useJobWatcher(mine, describe)
+
+  if (!user) return <Phone banner={sms && { title: 'Messages · now', text: `Your ${APP_NAME} code is ${sms}. Don't share it with anyone.`, icon: 'msg', color: '#34c759' }}><Login /></Phone>
+
+  const openBanner = () => { if (banner?.jobId) { setTab('home'); setStack([{ s: 'home' }, { s: 'job', id: banner.jobId }]) } setBanner(null) }
+  const nav = [['home', 'home', 'Home'], ['map', 'map', 'Shops'], ['files', 'folder', 'Files'], ['history', 'receipt', 'History']]
+  const props = { go, back, reset, cur, user }
+  const Screen = { home: Home, map: MapScreen, files: Files, history: History, job: JobView, upload: Upload, configure: Configure, scan: Scan, cv: CVMaker }[cur.s]
+  const active = mine.filter((j) => !['paid', 'cancelled'].includes(j.status)).length
+  return (
+    <Phone banner={banner} onBanner={openBanner}>
+      <Screen {...props} />
+      <div className="nav">
+        {nav.map(([k, ic, l]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => switchTab(k)}>
+            <I n={ic} s={22} />{l}
+            {k === 'home' && active > 0 && <span className="badge-dot">{active}</span>}
+          </button>
+        ))}
+      </div>
+    </Phone>
+  )
+}
+
+/* ---------------- login ---------------- */
+function Login() {
+  const [name, setName] = useState('Nafisa Rahman')
+  const [phone, setPhone] = useState('01755-321217')
+  const [step, setStep] = useState('phone')
+  const [code, setCode] = useState(['', '', '', ''])
+  const [err, setErr] = useState('')
+  const refs = [useRef(), useRef(), useRef(), useRef()]
+  const valid = name.trim().length > 1 && phone.replace(/\D/g, '').length === 11
+  const send = () => { setState({ sms: OTP_DEMO + ' ' }); setTimeout(() => setState({ sms: OTP_DEMO }), 30); setStep('otp'); setTimeout(() => refs[0].current?.focus(), 100) }
+  const verify = (c = code) => {
+    if (c.join('') !== OTP_DEMO) { setErr('That code is not right. Check the SMS and try again.'); return }
+    const first = name.trim().split(' ')[0]
+    const t = now()
+    const past = [
+      { id: 'h-' + uid(), code: 'P7Q2', shopId: 's2', mine: true, customer: { name: first, phone }, file: { name: 'Lab report cover page', type: 'PDF', pages: 1, colorPages: 1 }, settings: { color: 'color', sides: 'single', copies: 1, paper: 'A4', quality: 'normal' }, price: 12, status: 'paid', createdAt: t - 6 * DAY, printedAt: t - 6 * DAY + 6e5, paidAt: t - 6 * DAY + 9e5, payment: 'cash', fileExpiresAt: t - 5 * DAY, log: [], rated: 5 },
+      { id: 'h-' + uid(), code: 'K2M9', shopId: 's1', mine: true, customer: { name: first, phone }, file: { name: 'Admission form', type: 'PDF', pages: 4, colorPages: 0 }, settings: { color: 'bw', sides: 'single', copies: 2, paper: 'A4', quality: 'normal' }, price: 24, status: 'paid', createdAt: t - 3 * DAY, printedAt: t - 3 * DAY + 6e5, paidAt: t - 3 * DAY + 9e5, payment: 'bkash', txn: '8AK31PQ0ZX', fileExpiresAt: t - 2 * DAY, log: [], ledgerOnly: true, archived: true },
+    ]
+    setState((s) => ({ user: { name: first, fullName: name.trim(), phone }, sms: null, jobs: [...s.jobs, ...past] }))
+  }
+  const type = (i, v) => {
+    const d = v.replace(/\D/g, '').slice(-1)
+    const c = [...code]; c[i] = d; setCode(c); setErr('')
+    if (d && i < 3) refs[i + 1].current?.focus()
+    if (c.every(Boolean)) verify(c)
+  }
+  return (
+    <div className="body" style={{ paddingTop: 30 }}>
+      <div className="logo" style={{ fontSize: 26, marginBottom: 8 }}><div className="logo-mark" style={{ width: 44, height: 44 }}><I n="printer" s={24} /></div>{APP_NAME}</div>
+      <p className="muted" style={{ marginBottom: 26 }}>{TAGLINE}</p>
+      {step === 'phone' ? (
+        <>
+          <h3 style={{ marginBottom: 4 }}>Sign up once</h3>
+          <p className="small muted" style={{ marginBottom: 16 }}>No password to forget. One account works at every shop.</p>
+          <label className="field"><span>Your name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="field"><span>Phone number</span><input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
+          <button className="btn" disabled={!valid} onClick={send}>Send SMS code</button>
+          <p className="tiny muted" style={{ marginTop: 14, textAlign: 'center' }}>Demo: no real SMS is sent. The code appears as a notification.</p>
+        </>
+      ) : (
+        <>
+          <h3 style={{ marginBottom: 4 }}>Enter the 4-digit code</h3>
+          <p className="small muted">Sent to {phone}</p>
+          <div className="otp">
+            {code.map((c, i) => <input key={i} ref={refs[i]} value={c} inputMode="numeric" onChange={(e) => type(i, e.target.value)} onKeyDown={(e) => e.key === 'Backspace' && !c && i && refs[i - 1].current?.focus()} />)}
+          </div>
+          {err && <Alert tone="red">{err}</Alert>}
+          <button className="btn" onClick={() => { const c = OTP_DEMO.split(''); setCode(c); verify(c) }}>Use code from SMS</button>
+          <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setStep('phone')}>Change number</button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- home ---------------- */
+function Home({ go, user }) {
+  const jobs = useStore((s) => s.jobs)
+  const shops = useStore((s) => s.shops)
+  const active = jobs.filter((j) => j.mine && !['paid', 'cancelled'].includes(j.status)).sort((a, b) => b.createdAt - a.createdAt)
+  const recent = [...new Set(jobs.filter((j) => j.mine).sort((a, b) => b.createdAt - a.createdAt).map((j) => j.shopId))].map((id) => shops.find((s) => s.id === id)).filter(Boolean)
+  return (
+    <>
+      <AppBar title={`Hi, ${user.name}`} right={<button className="back" title="Sign out" onClick={() => setState({ user: null })}><I n="user" s={18} /></button>} />
+      <div className="body">
+        <div className="hero">
+          <h3>Print without the queue</h3>
+          <p>Send a file from home, see the exact price, and pick it up on your way.</p>
+        </div>
+        <div className="qa">
+          <button onClick={() => go('upload')}><span className="ico"><I n="upload" /></span>Upload file</button>
+          <button onClick={() => go('scan')}><span className="ico"><I n="scan" /></span>Scan a page</button>
+          <button onClick={() => go('cv')}><span className="ico"><I n="cv" /></span>Make a CV</button>
+        </div>
+        {active.length > 0 && <div className="section-t">Active jobs</div>}
+        {active.map((j) => <JobRow key={j.id} j={j} shop={shops.find((s) => s.id === j.shopId)} onClick={() => go('job', { id: j.id })} />)}
+        {recent.length > 0 && <div className="section-t">Your shops</div>}
+        {recent.map((s) => (
+          <button key={s.id} className="list-item" onClick={() => go('upload', { shopId: s.id })}>
+            <div className="avatar">{s.name[0]}</div>
+            <div className="grow"><div className="bold ell">{s.name}</div><div className="small muted">{s.area} · <span className="stars">★ {s.rating}</span></div></div>
+            {s.open ? <Pill tone="green">Open</Pill> : <Pill tone="gray">Closed</Pill>}
+          </button>
+        ))}
+        <div className="card flat" style={{ marginTop: 12 }}>
+          <div className="row top"><span style={{ color: 'var(--brand)' }}><I n="lock" s={18} /></span>
+            <p className="small muted">Shops see you as <b>{user.name} {maskPhone(user.phone)}</b>. Your files are removed from the shop 24 hours after printing.</p></div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function JobRow({ j, shop, onClick }) {
+  return (
+    <button className="list-item" onClick={onClick}>
+      <Thumb src={j.file.thumb} />
+      <div className="grow">
+        <div className="bold ell">{j.file.name}</div>
+        <div className="small muted ell">{shop?.name}</div>
+        <div style={{ marginTop: 5 }}><Pill status={j.status} /></div>
+      </div>
+      <div className="bold">{taka(j.price)}</div>
+    </button>
+  )
+}
+
+/* ---------------- shops / map ---------------- */
+function MapView({ shops, sel, onPick }) {
+  return (
+    <div className="map">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
+        <rect width="100" height="100" fill="#eaf0ea" />
+        <path d="M-5 18 C 20 25, 30 10, 50 16 S 85 30, 105 20 L105 0 L-5 0Z" fill="#cfe3f0" />
+        <rect x="62" y="74" width="20" height="14" rx="2" fill="#d4e8d0" />
+        <rect x="8" y="40" width="12" height="10" rx="2" fill="#d4e8d0" />
+        <g stroke="#fff" strokeLinecap="round">
+          <path d="M0 52 L100 48" strokeWidth="4" /><path d="M46 0 L52 100" strokeWidth="4" />
+          <path d="M0 78 L100 70" strokeWidth="2.4" /><path d="M20 100 L28 22" strokeWidth="2.4" /><path d="M75 100 L70 24" strokeWidth="2.4" /><path d="M28 34 L95 36" strokeWidth="1.6" />
+        </g>
+        <g fill="#8aa39a" fontSize="2.6" fontWeight="700" fontFamily="Inter,sans-serif">
+          <text x="60" y="9">Hatirjheel</text><text x="34" y="62">MERUL BADDA</text><text x="80" y="58">AFTABNAGAR</text><text x="4" y="92">RAMPURA</text><text x="10" y="27">MIDDLE BADDA</text>
+        </g>
+      </svg>
+      <div className="me" style={{ left: '50%', top: '56%' }} />
+      {shops.map((s) => (
+        <button key={s.id} className={'pin' + (!s.open ? ' closed' : s.rating < 3.5 ? ' low' : '') + (sel === s.id ? ' sel' : '')} style={{ left: s.x + '%', top: s.y + '%' }} onClick={() => onPick(s.id)}>
+          <span className="pb">{s.name.split(' ')[0]} · ★{s.rating}</span><span className="pt" />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function MapScreen({ go }) {
+  const shops = useStore((s) => s.shops)
+  const blocked = useStore((s) => s.blocked)
+  const [sel, setSel] = useState(null)
+  const visible = shops.filter((s) => !blocked.includes(s.id))
+  const sorted = [...visible].sort((a, b) => (b.open - a.open) || ((a.rating < 3.5) - (b.rating < 3.5)) || b.rating - a.rating)
+  const shop = shops.find((s) => s.id === sel)
+  return (
+    <>
+      <AppBar title="Nearby shops" />
+      <div className="body">
+        <MapView shops={visible} sel={sel} onPick={setSel} />
+        <p className="tiny muted" style={{ margin: '-4px 2px 10px' }}>Sample shops and map for the demo. Shops appear as open while their on-duty switch is on.</p>
+        {sorted.map((s) => (
+          <button key={s.id} className="list-item" onClick={() => setSel(s.id)}>
+            <div className="avatar" style={{ background: s.open ? 'var(--shop-2)' : '#9aa5a1' }}>{s.name[0]}</div>
+            <div className="grow">
+              <div className="bold ell">{s.name}</div>
+              <div className="small muted ell">{s.area} · <span className="stars">★ {s.rating}</span> ({s.ratings})</div>
+              {s.rating < 3.5 && <div style={{ marginTop: 4 }}><Pill tone="amber">Low rating: customers reported problems</Pill></div>}
+            </div>
+            {s.open ? <Pill tone="green">Open</Pill> : <Pill tone="gray">Closed</Pill>}
+          </button>
+        ))}
+        {blocked.length > 0 && <button className="btn ghost sm" style={{ margin: '8px auto' }} onClick={() => setState({ blocked: [] })}>Unblock {blocked.length} shop{blocked.length > 1 ? 's' : ''}</button>}
+      </div>
+      {shop && <ShopSheet shop={shop} onClose={() => setSel(null)} onSend={() => { setSel(null); go('upload', { shopId: shop.id }) }} />}
+    </>
+  )
+}
+
+function ShopSheet({ shop, onClose, onSend }) {
+  const r = shop.rates
+  return (
+    <div className="sheet-bg" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <div className="between"><h3>{shop.name}</h3>{shop.open ? <Pill tone="green">Open now</Pill> : <Pill tone="gray">Closed</Pill>}</div>
+        <p className="small muted" style={{ margin: '4px 0 10px' }}><I n="pin" s={13} /> {shop.address}</p>
+        <div className="stars" style={{ marginBottom: 12 }}>★ {shop.rating} <span className="muted">· {shop.ratings} ratings from completed jobs</span></div>
+        <div className="card flat">
+          <h4>Price list</h4>
+          <dl className="kv">
+            <dt>B/W page</dt><dd>{taka(r.bw)}</dd><dt>Colour page</dt><dd>{taka(r.color)}</dd>
+            <dt>Double-sided B/W, per side</dt><dd>{taka(r.bwDouble)}</dd><dt>Certificate paper</dt><dd>{taka(r.certificate)}</dd>
+            <dt>Photo paper</dt><dd>{taka(r.photo)}</dd><dt>Passport photo set</dt><dd>{taka(r.passport)}</dd>
+          </dl>
+        </div>
+        <div className="btns" style={{ marginBottom: 8 }}>
+          <a className="btn ghost" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.address)}`} target="_blank" rel="noreferrer"><I n="dir" s={16} /> Directions</a>
+          <button className="btn" disabled={!shop.open} onClick={onSend}><I n="send" s={16} /> Send a file</button>
+        </div>
+        <button className="btn ghost sm" style={{ margin: '0 auto', color: 'var(--red)' }} onClick={() => { setState((s) => ({ blocked: [...s.blocked, shop.id] })); onClose() }}><I n="block" s={15} /> Block this shop</button>
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- upload + analysis ---------------- */
+function Analysing({ steps }) {
+  return (
+    <div className="card" style={{ textAlign: 'center', paddingTop: 22 }}>
+      <div className="spin" />
+      <div className="bold" style={{ marginBottom: 10 }}><span className="ai-tag"><I n="spark" s={12} /> AI CHECK</span></div>
+      <div className="checks" style={{ textAlign: 'left' }}>
+        {steps.map((s, i) => <div key={i}><span style={{ color: i < steps.length - 1 ? 'var(--green)' : 'var(--muted)' }}><I n={i < steps.length - 1 ? 'check' : 'clock'} s={15} /></span>{s}</div>)}
+      </div>
+    </div>
+  )
+}
+
+async function saveAnalysed(a, original, kind, extra = {}) {
+  const f = { id: 'f-' + uid(), name: original, kind, createdAt: now(), ...a, text: undefined, ...extra }
+  setState((s) => ({ files: [f, ...s.files] }))
+  return f
+}
+
+function Upload({ go, back, cur }) {
+  const [steps, setSteps] = useState(null)
+  const [err, setErr] = useState('')
+  const run = async (file) => {
+    setErr(''); setSteps(['Reading file'])
+    try {
+      const a = await analyseFile(file, (s) => setSteps((x) => (x[x.length - 1] === s ? x : [...x.slice(-5), s])))
+      setSteps((x) => [...x, 'Naming and sorting'])
+      await new Promise((r) => setTimeout(r, 350))
+      const f = await saveAnalysed(a, file.name, 'upload')
+      go('configure', { fileId: f.id, shopId: cur.shopId })
+    } catch (e) { console.error(e); setSteps(null); setErr('Could not read that file. Try a PDF or an image.') }
+  }
+  const sample = async (name) => {
+    const res = await fetch(base + 'samples/' + name)
+    const blob = await res.blob()
+    run(new File([blob], name, { type: 'application/pdf' }))
+  }
+  return (
+    <>
+      <AppBar title="Upload a file" onBack={back} />
+      <div className="body">
+        {steps ? <Analysing steps={steps} /> : (
+          <>
+            <label className="drop">
+              <input type="file" hidden accept=".pdf,.doc,.docx,.ppt,.pptx,image/*" onChange={(e) => e.target.files[0] && run(e.target.files[0])} />
+              <div style={{ color: 'var(--brand)', marginBottom: 6 }}><I n="upload" s={30} /></div>
+              <div className="bold">Choose a file</div>
+              <div className="small muted">PDF, Word, PowerPoint or a photo</div>
+            </label>
+            {err && <div style={{ marginTop: 10 }}><Alert tone="red">{err}</Alert></div>}
+            <div className="section-t">Or try a sample</div>
+            <button className="list-item" onClick={() => sample('biology-chapter-1-notes.pdf')}>
+              <div className="thumb"><I n="cv" /></div>
+              <div className="grow"><div className="bold">Biology notes.pdf</div><div className="small muted">12 pages, 2 with colour, 1 blank</div></div>
+            </button>
+            <button className="list-item" onClick={() => sample('hsc-certificate.pdf')}>
+              <div className="thumb"><I n="cv" /></div>
+              <div className="grow"><div className="bold">scan_0042.pdf</div><div className="small muted">A certificate with a meaningless name</div></div>
+            </button>
+            <p className="tiny muted" style={{ marginTop: 10 }}>Your file is checked on this phone: exact page count, colour pages, blank pages and edges.</p>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
+/* ---------------- settings + price ---------------- */
+function Configure({ back, reset, cur, user }) {
+  const files = useStore((s) => s.files)
+  const shops = useStore((s) => s.shops)
+  const known = useStore((s) => s.knownShops)
+  const blocked = useStore((s) => s.blocked)
+  const jobs = useStore((s) => s.jobs)
+  const editing = cur.jobId && jobs.find((j) => j.id === cur.jobId)
+  const file = files.find((f) => f.id === cur.fileId)
+  const lastShop = jobs.filter((j) => j.mine).sort((a, b) => b.createdAt - a.createdAt)[0]?.shopId
+  const [shopId, setShopId] = useState(editing?.shopId || cur.shopId || lastShop || 's1')
+  const sugg = useMemo(() => suggestSettings(file || {}), [file])
+  const [st, setSt] = useState(editing?.settings || sugg.settings)
+  const [range, setRange] = useState(editing?.settings.from || editing?.settings.to ? 'range' : 'all')
+  const [pickShop, setPickShop] = useState(false)
+  const [check, setCheck] = useState(false)
+  if (!file) return <><AppBar title="Print settings" onBack={back} /><div className="body"><div className="empty">This file is no longer in your folder.</div></div></>
+  const shop = shops.find((s) => s.id === shopId)
+  const q = quote(file, st, shop.rates)
+  const warns = warningsFor(file)
+  const set = (k, v) => setSt((x) => ({ ...x, [k]: v }))
+  const special = ['passport', 'stamp', 'photo', 'certificate'].includes(st.quality)
+
+  const send = (force) => {
+    if (force !== true && !known.includes(shopId)) { setCheck(true); return }
+    const settings = range === 'all' ? { ...st, from: undefined, to: undefined } : st
+    const fileSnap = { name: file.aiName, type: file.type, pages: file.pages, colorPages: file.colorPages.length, blankPages: file.blankPages, thumb: file.thumb, warnings: warns.map((w) => w.text) }
+    if (editing) {
+      updateJob(editing.id, { settings, price: q.total, quote: q, status: 'sent', undoReason: null, file: fileSnap }, 'Customer edited and sent again')
+      reset('job', { id: editing.id })
+      return
+    }
+    const s = getState()
+    const id = 'j-' + String(s.nextJob).padStart(4, '0')
+    const job = {
+      id, code: String(s.nextJob).padStart(4, '0'), shopId, mine: true, fileId: file.id,
+      customer: { name: user.name, phone: user.phone }, file: fileSnap, settings, price: q.total, quote: q,
+      status: 'sent', createdAt: now(), log: [{ t: now(), label: 'Sent by customer' }],
+    }
+    setState({ jobs: [...s.jobs, job], nextJob: s.nextJob + 1 })
+    reset('job', { id })
+  }
+
+  return (
+    <>
+      <AppBar title={editing ? 'Edit and resend' : 'Print settings'} onBack={back} />
+      <div className="body">
+        <div className="card">
+          <div className="row top">
+            <Thumb src={file.thumb} />
+            <div className="grow">
+              <span className="ai-tag"><I n="spark" s={11} /> AI NAMED</span>
+              <div className="bold" style={{ marginTop: 4 }}>{file.aiName}</div>
+              <div className="tiny muted ell">was “{file.name}” · {file.category}</div>
+              <div className="small" style={{ marginTop: 6 }}>{file.type} · <b>{file.pages}</b> page{file.pages > 1 ? 's' : ''}{file.estimated ? ' (estimate)' : ''} · <b>{file.colorPages.length}</b> with colour</div>
+            </div>
+          </div>
+        </div>
+        {warns.map((w, i) => (
+          <Alert key={i} tone={w.tone}>{w.text}{w.fix === 'skipBlank' && <div style={{ marginTop: 6 }}><button className="chip on" style={{ padding: '4px 10px' }} onClick={() => set('skipBlank', !st.skipBlank)}>{st.skipBlank ? 'Blank pages skipped ✓' : 'Skip blank pages'}</button></div>}</Alert>
+        ))}
+        {sugg.tips.length > 0 && <Alert tone="blue" icon="spark">{sugg.tips.join(' ')}</Alert>}
+
+        <div className="card">
+          <div className="section-t" style={{ marginTop: 0 }}>Quality</div>
+          <Chips value={st.quality} onChange={(v) => set('quality', v)} options={[['normal', 'Normal'], ['certificate', 'Certificate'], ['photo', 'Photo'], ['passport', 'Passport'], ['stamp', 'Stamp size']]} />
+          {!special && <>
+            <div className="section-t">Colour</div>
+            <Chips value={st.color} onChange={(v) => set('color', v)} options={[['bw', 'Black & white'], ['color', 'Colour']]} />
+            <div className="section-t">Sides</div>
+            <Chips value={st.sides} onChange={(v) => set('sides', v)} options={[['single', 'Single-sided'], ['double', 'Double-sided']]} />
+          </>}
+          <div className="between" style={{ marginTop: 14 }}>
+            <div className="bold small">{st.quality === 'passport' || st.quality === 'stamp' ? 'Sets' : 'Copies'}</div>
+            <Stepper value={st.copies} onChange={(v) => set('copies', v)} />
+          </div>
+          {!['passport', 'stamp'].includes(st.quality) && <>
+            <div className="section-t">Pages</div>
+            <Chips value={range} onChange={setRange} options={[['all', `All ${file.pages}`], ['range', 'Page range']]} />
+            {range === 'range' && (
+              <div className="row" style={{ marginTop: 8 }}>
+                <input className="input" type="number" min="1" max={file.pages} placeholder="From" value={st.from || ''} onChange={(e) => set('from', +e.target.value || undefined)} />
+                <span className="muted">to</span>
+                <input className="input" type="number" min="1" max={file.pages} placeholder="To" value={st.to || ''} onChange={(e) => set('to', +e.target.value || undefined)} />
+              </div>
+            )}
+            <div className="section-t">Paper</div>
+            <Chips value={st.paper} onChange={(v) => set('paper', v)} options={[['A4', 'A4'], ['Letter', 'Letter'], ['Legal', 'Legal']]} />
+          </>}
+        </div>
+
+        <div className="card">
+          <div className="between" style={{ marginBottom: 8 }}>
+            <div className="grow"><div className="tiny muted bold">PRINT AT</div><div className="bold ell">{shop.name}</div></div>
+            {!editing && <button className="btn ghost sm" onClick={() => setPickShop(true)}>Change</button>}
+          </div>
+          <div className="dashed" />
+          {q.lines.map((l, i) => <div className="qline" key={i}><span>{l.qty} × {l.label} @ {taka(l.rate)}</span><span>{taka(l.amount)}</span></div>)}
+          <div className="qline total"><span>Total</span><span>{taka(q.total)}</span></div>
+          <p className="tiny muted" style={{ marginTop: 6 }}>{q.pages} page{q.pages !== 1 ? 's' : ''} × {q.copies} · {q.sheets} sheet{q.sheets !== 1 ? 's' : ''} of paper. Exact count × this shop's own rates.</p>
+        </div>
+        <button className="btn" disabled={!q.total || !shop.open || blocked.includes(shopId)} onClick={() => send()}><I n="send" s={17} /> {editing ? 'Send again' : 'Send to shop'} · {taka(q.total)}</button>
+        {!shop.open && <p className="tiny muted" style={{ textAlign: 'center', marginTop: 6 }}>This shop is closed right now.</p>}
+      </div>
+
+      {pickShop && (
+        <div className="sheet-bg" onClick={() => setPickShop(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" /><h3 style={{ marginBottom: 10 }}>Choose a shop</h3>
+            {shops.filter((s) => !blocked.includes(s.id)).map((s) => {
+              const p = quote(file, st, s.rates).total
+              return (
+                <button key={s.id} className="list-item" disabled={!s.open} style={{ opacity: s.open ? 1 : 0.5 }} onClick={() => { setShopId(s.id); setPickShop(false) }}>
+                  <div className="avatar">{s.name[0]}</div>
+                  <div className="grow"><div className="bold ell">{s.name}</div><div className="small muted">{s.area} · <span className="stars">★ {s.rating}</span>{!s.open && ' · Closed'}</div></div>
+                  <div className="bold">{taka(p)}</div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {check && (
+        <div className="sheet-bg" onClick={() => setCheck(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <h3>First time with this shop</h3>
+            <p className="small muted" style={{ marginTop: 4 }}>Check that these match what the shop shows at the counter before your first file goes there.</p>
+            <div className="match">
+              <div><span className="muted tiny">SHOP</span><b>{shop.name}</b>{shop.phone}</div>
+              <div><span className="muted tiny">YOU, AS THE SHOP SEES YOU</span><b>{user.name}</b>{maskPhone(user.phone)}</div>
+            </div>
+            <button className="btn" onClick={() => { setState((s) => ({ knownShops: [...s.knownShops, shopId] })); setCheck(false); send(true) }}><I n="check" s={17} /> They match, send</button>
+            <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setCheck(false)}>They don't match</button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+/* ---------------- job status ---------------- */
+function JobView({ cur, back, go }) {
+  const job = useStore((s) => s.jobs.find((j) => j.id === cur.id))
+  const shop = useStore((s) => s.shops.find((x) => x.id === job?.shopId))
+  const [pay, setPay] = useState(null)
+  const [txn, setTxn] = useState('')
+  const [stars, setStars] = useState(0)
+  if (!job) return null
+  const gone = fileGone(job)
+  return (
+    <>
+      <AppBar title={`Job #${job.code}`} onBack={back} right={<Pill status={job.status} />} />
+      <div className="body">
+        <div className="card">
+          <div className="row top">
+            <Thumb src={job.file.thumb} />
+            <div className="grow">
+              <div className="bold">{job.file.name}</div>
+              <div className="small muted">{settingsText(job.settings)}</div>
+              <div className="small muted" style={{ marginTop: 4 }}><I n="pin" s={12} /> {shop.name}</div>
+            </div>
+            <div className="bold">{taka(job.price)}</div>
+          </div>
+        </div>
+
+        {job.status === 'sent' && (
+          <div className="card" style={{ textAlign: 'center' }}>
+            <div className="spin" />
+            <div className="bold">Waiting for {shop.name.split(' ')[0]} to check your file</div>
+            <p className="small muted" style={{ marginTop: 4 }}>They'll send you a summary to approve. Nothing prints until you both say OK.</p>
+          </div>
+        )}
+
+        {job.status === 'undone' && (
+          <>
+            <Alert tone="red" icon="undo"><b>The shop sent this back.</b><br />{job.undoReason}</Alert>
+            <button className="btn" onClick={() => go('configure', { fileId: job.fileId, jobId: job.id })}>Edit settings and send again</button>
+            <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => updateJob(job.id, { status: 'cancelled' }, 'Cancelled by customer')}>Cancel job</button>
+          </>
+        )}
+
+        {job.status === 'summary' && (
+          <div className="card" style={{ border: '2px solid var(--blue)' }}>
+            <div className="row" style={{ marginBottom: 8 }}><span style={{ color: 'var(--blue)' }}><I n="receipt" /></span><h4 style={{ margin: 0 }}>Summary from the shop</h4></div>
+            <dl className="kv" style={{ marginBottom: 12 }}>
+              <dt>File</dt><dd>{job.file.name}</dd>
+              <dt>Pages</dt><dd>{job.quote?.pages ?? job.file.pages}</dd>
+              <dt>Settings</dt><dd>{settingsText(job.settings)}</dd>
+              <dt>Paper</dt><dd>{job.quote?.sheets} sheets</dd>
+              <dt>Price</dt><dd style={{ fontSize: 17 }}>{taka(job.price)}</dd>
+            </dl>
+            <button className="btn" onClick={() => updateJob(job.id, { status: 'approved' }, 'Customer approved the summary')}><I n="check" s={17} /> OK, print it</button>
+            <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => go('configure', { fileId: job.fileId, jobId: job.id })}>Change something</button>
+          </div>
+        )}
+
+        {job.status === 'approved' && <Alert tone="green" icon="printer">You approved it. The shop is printing now.</Alert>}
+
+        {job.status === 'printed' && (
+          <div className="card">
+            <Alert tone="green" icon="printer">Printed. Collect it at the counter.</Alert>
+            {!job.paymentChoice ? (
+              <>
+                <h4>How will you pay {taka(job.price)}?</h4>
+                {!pay && <div className="btns"><button className="btn ghost" onClick={() => updateJob(job.id, { paymentChoice: 'cash' }, 'Customer will pay cash')}><I n="cash" s={17} /> Cash</button><button className="btn bkash" onClick={() => setPay('bkash')}>bKash</button></div>}
+                {pay === 'bkash' && (
+                  <div className="card flat" style={{ background: '#fff5fa' }}>
+                    <div className="small muted">Send money to</div>
+                    <div className="price-big" style={{ fontSize: 22, color: '#e2136e' }}>{shop.bkash}</div>
+                    <div className="small">Amount: <b>{taka(job.price)}</b> · Reference: <b>{job.code}</b></div>
+                    <label className="field" style={{ marginTop: 10 }}><span>bKash transaction ID</span><input className="input" placeholder="e.g. 9BK7Q2LX1M" value={txn} onChange={(e) => setTxn(e.target.value.toUpperCase())} /></label>
+                    <div className="btns">
+                      <button className="btn ghost sm" onClick={() => setTxn('9' + Math.random().toString(36).slice(2, 11).toUpperCase())}>Fill demo ID</button>
+                      <button className="btn bkash sm" disabled={txn.length < 8} onClick={() => updateJob(job.id, { paymentChoice: 'bkash', txn }, `Customer paid by bKash (${txn})`)}>I've paid</button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : <Alert tone="blue" icon="clock">{job.paymentChoice === 'cash' ? 'Pay cash at the counter.' : `bKash sent (${job.txn}).`} Waiting for the shop to confirm.</Alert>}
+          </div>
+        )}
+
+        {job.status === 'paid' && (
+          <>
+            <div className="receipt">
+              <div className="between"><div className="bold">Receipt</div><Pill tone="green">Paid · {job.payment === 'bkash' ? 'bKash' : 'Cash'}</Pill></div>
+              <div className="dashed" />
+              <dl className="kv">
+                <dt>Shop</dt><dd>{shop.name}</dd><dt>Location</dt><dd>{shop.area}</dd>
+                <dt>Date</dt><dd>{fmtDate(job.paidAt)}, {fmtTime(job.paidAt)}</dd>
+                <dt>File</dt><dd>{job.file.name}</dd><dt>Pages</dt><dd>{job.quote?.pages ?? job.file.pages} × {job.settings.copies}</dd>
+                {job.txn && <><dt>bKash ID</dt><dd>{job.txn}</dd></>}
+                <dt>Total</dt><dd style={{ fontSize: 16 }}>{taka(job.price)}</dd>
+              </dl>
+            </div>
+            <div className="card flat">
+              <div className="row"><span style={{ color: gone ? 'var(--green)' : 'var(--amber)' }}><I n={gone ? 'check' : 'clock'} s={18} /></span>
+                <div className="grow small">{gone ? <>Your file has been deleted from the shop. Only the receipt is kept.</> : <>File deletes from the shop in <b><Countdown to={job.fileExpiresAt} /></b></>}</div>
+                {!gone && <button className="btn ghost sm" onClick={() => updateJob(job.id, { fileDeletedAt: now() }, 'Customer deleted the file from the shop')}><I n="trash" s={15} /> Delete now</button>}
+              </div>
+            </div>
+            {!job.rated ? (
+              <div className="card">
+                <h4>Rate {shop.name.split(' ')[0]}</h4>
+                <div className="row" style={{ gap: 4, marginBottom: 8 }}>{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setStars(n)} style={{ color: n <= stars ? '#e6a700' : '#cfd8d5' }}><I n="star" s={28} fill="currentColor" w={0} /></button>)}</div>
+                <button className="btn sm" disabled={!stars} onClick={() => updateJob(job.id, { rated: stars }, `Customer rated ${stars}★`)}>Submit rating</button>
+                <p className="tiny muted" style={{ marginTop: 6 }}>Only customers with a completed job can rate, so reviews can't be faked.</p>
+              </div>
+            ) : <p className="small muted" style={{ textAlign: 'center', margin: '4px 0 10px' }}>You rated this job {job.rated}★. Thank you!</p>}
+            {job.fileId && <button className="btn ghost" onClick={() => go('configure', { fileId: job.fileId, shopId: job.shopId })}>Print this again</button>}
+          </>
+        )}
+
+        <div className="section-t">Timeline</div>
+        <div className="timeline">{job.log.map((l, i) => <div className="tl" key={i}><b>{fmtTime(l.t)}</b> · {l.label}</div>)}</div>
+      </div>
+    </>
+  )
+}
+
+/* ---------------- files ---------------- */
+function Files({ go }) {
+  const files = useStore((s) => s.files)
+  const groups = files.reduce((m, f) => ((m[f.category] ||= []).push(f), m), {})
+  return (
+    <>
+      <AppBar title="My files" />
+      <div className="body">
+        <div className="alert green"><I n="lock" s={16} /><div>Your personal folder. Files are sorted and named by AI and only you can see them.</div></div>
+        {!files.length && <div className="empty">No files yet. Upload, scan or make a CV and it lands here, ready to print again anytime.</div>}
+        {Object.entries(groups).map(([cat, list]) => (
+          <div key={cat}>
+            <div className="section-t">{cat}</div>
+            {list.map((f) => (
+              <div key={f.id} className="list-item">
+                <Thumb src={f.thumb} />
+                <div className="grow"><div className="bold ell">{f.aiName}</div><div className="small muted">{f.type} · {f.pages} page{f.pages > 1 ? 's' : ''} · {fmtDate(f.createdAt)}</div></div>
+                <button className="btn sm" onClick={() => go('configure', { fileId: f.id })}>Print</button>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+/* ---------------- history ---------------- */
+function History({ go }) {
+  const jobs = useStore((s) => s.jobs)
+  const shops = useStore((s) => s.shops)
+  const done = jobs.filter((j) => j.mine && j.status === 'paid').sort((a, b) => b.paidAt - a.paidAt)
+  const total = done.reduce((t, j) => t + j.price, 0)
+  return (
+    <>
+      <AppBar title="History" />
+      <div className="body">
+        <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <div className="kpi"><div className="v">{done.length}</div><div className="l">Print jobs</div></div>
+          <div className="kpi"><div className="v">{taka(total)}</div><div className="l">Spent, all shops</div></div>
+        </div>
+        {done.map((j) => {
+          const s = shops.find((x) => x.id === j.shopId)
+          return (
+            <button key={j.id} className="list-item" onClick={() => go('job', { id: j.id })}>
+              <div className="avatar">{s.name[0]}</div>
+              <div className="grow"><div className="bold ell">{j.file.name}</div><div className="small muted ell">{s.name} · {s.area}</div><div className="tiny muted">{fmtDate(j.paidAt)}, {fmtTime(j.paidAt)} · {j.payment === 'bkash' ? 'bKash' : 'Cash'}</div></div>
+              <div className="bold">{taka(j.price)}</div>
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+/* ---------------- scan ---------------- */
+function Scan({ back, go }) {
+  const [src, setSrc] = useState(null)
+  const [out, setOut] = useState(null)
+  const [steps, setSteps] = useState(null)
+  const [sample, setSample] = useState(false)
+  const run = async (image, isSample) => {
+    setSrc(image); setOut(null); setSample(isSample); setSteps(['Loading photo'])
+    const r = await cleanScan(image, (s) => setSteps((x) => [...x, s]))
+    setOut(r); setSteps(null)
+  }
+  const pick = (e) => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => run(fr.result, false); fr.readAsDataURL(f) }
+  const save = async (print) => {
+    const a = await analyseImageSrc(out.src)
+    const d = new Date(now())
+    const f = await saveAnalysed({ ...a, lowRes: false, type: 'Scan', aiName: sample ? 'Leave application' : `Scanned page, ${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}`, category: sample ? 'Letters & forms' : 'Documents', colorPages: [] }, sample ? 'IMG_2041.jpg' : 'camera photo', 'scan')
+    if (print) go('configure', { fileId: f.id }); else back()
+  }
+  return (
+    <>
+      <AppBar title="Scan a page" onBack={back} />
+      <div className="body">
+        {!src && (
+          <>
+            <label className="drop">
+              <input type="file" hidden accept="image/*" capture="environment" onChange={pick} />
+              <div style={{ color: 'var(--brand)', marginBottom: 6 }}><I n="scan" s={30} /></div>
+              <div className="bold">Take a photo of a page</div>
+              <div className="small muted">Crooked or shadowy is fine. AI straightens and cleans it.</div>
+            </label>
+            <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => run(samplePhoto(), true)}>Try a sample crooked photo</button>
+          </>
+        )}
+        {steps && <Analysing steps={steps} />}
+        {src && out && (
+          <>
+            <div className="ba">
+              <figure><img src={src} alt="Original" /><figcaption>Phone photo</figcaption></figure>
+              <figure><img src={out.src} alt="Cleaned" /><figcaption>AI clean scan</figcaption></figure>
+            </div>
+            <Alert tone="green" icon="spark">Straightened by {Math.abs(out.angle).toFixed(1)}°, cropped to the page, and background whitened.{sample && <> Named <b>“Leave application”</b>.</>}</Alert>
+            <div className="btns"><button className="btn ghost" onClick={() => save(false)}>Save to folder</button><button className="btn" onClick={() => save(true)}>Print it</button></div>
+            <button className="btn ghost sm" style={{ margin: '10px auto 0' }} onClick={() => { setSrc(null); setOut(null) }}>Scan another</button>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
+/* ---------------- CV maker ---------------- */
+function CVMaker({ back, go }) {
+  const [lang, setLang] = useState('en')
+  const [a, setA] = useState({})
+  const [cv, setCv] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const qs = CV_QUESTIONS[lang]
+  const make = () => { setBusy(true); setTimeout(() => { setCv(writeCV(a, lang)); setBusy(false) }, 1100) }
+  const toPrint = async () => {
+    const f = await saveAnalysed({ pages: 1, colorPages: [1], blankPages: [], edgePages: [], thumb: null, type: 'CV', aiName: `CV, ${cv.name}`, category: 'CVs' }, 'cv.pdf', 'cv')
+    go('configure', { fileId: f.id })
+  }
+  return (
+    <>
+      <AppBar title="AI CV maker" onBack={back} />
+      <div className="body">
+        {!cv && !busy && (
+          <>
+            <div className="between" style={{ marginBottom: 10 }}>
+              <Chips value={lang} onChange={(l) => { setLang(l); setA({}) }} options={[['en', 'English'], ['bn', 'বাংলা']]} />
+              <button className="btn ghost sm" onClick={() => setA(CV_SAMPLE[lang])}>Fill sample</button>
+            </div>
+            <p className="small muted" style={{ marginBottom: 12 }}>{lang === 'bn' ? 'সহজ কিছু প্রশ্নের উত্তর দিন, AI আপনার জন্য সুন্দর একটি সিভি লিখে দেবে।' : 'Answer a few simple questions and AI writes a polished, print-ready CV.'}</p>
+            <div className={lang === 'bn' ? 'bn' : ''}>
+              {qs.map(([k, l]) => (
+                <label key={k} className="field"><span>{l}</span>
+                  {['experience', 'skills'].includes(k) ? <textarea className="input" value={a[k] || ''} onChange={(e) => setA({ ...a, [k]: e.target.value })} /> : <input className="input" value={a[k] || ''} onChange={(e) => setA({ ...a, [k]: e.target.value })} />}
+                </label>
+              ))}
+            </div>
+            <button className="btn" disabled={!a.name || !a.degree} onClick={make}><I n="spark" s={17} /> {lang === 'bn' ? 'সিভি লিখুন' : 'Write my CV'}</button>
+          </>
+        )}
+        {busy && <Analysing steps={['Reading your answers', 'Writing a career objective', 'Formatting for print']} />}
+        {cv && (
+          <>
+            <CVPaper cv={cv} />
+            <div className="btns" style={{ marginTop: 12 }}>
+              <button className="btn ghost" onClick={() => setCv(null)}>Edit answers</button>
+              <button className="btn" onClick={toPrint}><I n="printer" s={17} /> Print at shop</button>
+            </div>
+            <button className="btn ghost sm" style={{ margin: '10px auto 0' }} onClick={() => window.print()}>Save as PDF</button>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
+function CVPaper({ cv }) {
+  const h = cv.headings
+  return (
+    <div className={'cv-paper cv-print' + (cv.lang === 'bn' ? ' bn' : '')}>
+      <h1>{cv.name}</h1>
+      <div className="c">{cv.contact}</div>
+      <h5>{h.obj}</h5><p>{cv.objective}</p>
+      <h5>{h.edu}</h5>
+      <table><tbody>{cv.edu.map((e, i) => <tr key={i}><td><b>{e[0]}</b><br />{e[1]}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{e[2]}<br />{e[3]}</td></tr>)}</tbody></table>
+      {cv.exp.length > 0 && <><h5>{h.exp}</h5><ul>{cv.exp.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+      {cv.skills.length > 0 && <><h5>{h.skills}</h5><p>{cv.skills.join(' · ')}</p></>}
+      {cv.languages.length > 0 && <><h5>{h.lang}</h5><p>{cv.languages.join(', ')}</p></>}
+      <h5>{h.ref}</h5><p>{h.refText}</p>
+    </div>
+  )
+}

@@ -1,0 +1,115 @@
+# ZeroQueue
+
+**Send from home. Print next door. No queue.**
+
+ZeroQueue connects customers with neighbourhood print and photocopy shops in Bangladesh. Customers send a file from their phone, AI checks and prices the job, both sides confirm, and the shop prints straight from its phone. There's no WhatsApp, no Gmail, no queue, and no PC needed. Files are deleted from the shop 24 hours after printing.
+
+> Prototype for the **AETHERMIND 2026 National Innovation Challenge (BUCC)** · Track: Industry and Enterprise Automation · UN SDG target **8.3** (also 8.2)
+
+**Live prototype:** https://sidrat00.github.io/ZeroQueue/
+
+<!-- The product name is a working name. Change it in src/config.js. -->
+
+## The problem
+
+Customers send files to photocopy shops over WhatsApp or Gmail. The shopkeeper scrolls through chats, guesses the print settings, counts pages by eye, and writes prices in a diary. Mistakes lead to arguments, the queue keeps growing, and customers' private files (NIDs, certificates, medical reports) stay on the shop's phone and PC forever. Small shops also have to buy a ৳30,000+ PC just to receive files.
+
+## What the prototype shows
+
+The page shows two phones side by side, sharing live data. On a phone screen you can switch between them.
+
+**Customer app**
+- Passwordless sign-up with an SMS code (simulated)
+- Upload a PDF, Word, PowerPoint or image file, or try a bundled sample
+- **AI check** that counts pages exactly, finds the pages that really have colour, flags blank pages and content near the edge, and warns about low resolution
+- **AI naming** that turns `scan_0042.pdf` into “Certificate of Achievement” and sorts it into a folder
+- Settings for B/W or colour, single or double-sided, copies, page range, paper size and quality (certificate, photo, passport, stamp), with AI suggestions
+- **Exact price**, calculated from the shop's own rates, before sending
+- First-contact check with a new shop (name and number must match)
+- Approve the shop's summary, or edit and resend if the shop pressed Undo
+- Pay by cash, or by bKash (shows the shop's number and the amount)
+- Receipt, history across all shops, rating (only after a completed job), delete the file early, print again
+- **AI scan cleanup** that finds the page in a crooked phone photo, straightens it, crops it and whitens the background
+- **AI CV maker** in English or **বাংলা**
+- Map of nearby open shops with directions, low-rating warnings, and blocking (sample data)
+
+**Shop app** (runs on the shopkeeper's Android phone)
+- On duty / off duty switch (controls whether the shop shows as open on the map)
+- Today's queue with masked customers (“Nafisa ••• 217”)
+- **Two-sided confirmation:** the shop sends a summary, the customer taps OK, then the shop taps *Approve and print*
+- Undo with a reason
+- Payment confirmation (cash or bKash transaction check)
+- **Automatic daily ledger** with cash and bKash totals, end of day, and past days
+- Editable price list that every quote uses
+- **24-hour auto-delete.** Use *Skip 24 hours* in the header to see it happen. Only the receipt stays.
+
+### 2-minute demo script
+1. Sign in on the customer phone. Tap **Scan a page** and try the sample crooked photo.
+2. **Upload file**, pick *Biology notes*, skip the blank page, and send it to Rahman Photocopy.
+3. On the shop phone: open the job and tap **Send summary**. On the customer phone tap **OK, print it**. On the shop phone tap **Approve and print**.
+4. Pay by bKash on the customer phone, then **Confirm payment** on the shop phone. Check the **Ledger**.
+5. Click **Skip 24 hours** to show the file gone from the shop, with only the receipt left.
+6. **Make a CV** in বাংলা and print it.
+
+## AI and tools disclosure
+
+The competition asks teams to disclose all AI tools and APIs used. Here is everything.
+
+### AI used to build this project
+- **Claude (Anthropic), via Claude Code.** The model was Claude Opus 5.5. Claude wrote most of the code in this repository (React components, the scan cleanup and file analysis algorithms, styles, sample PDFs, the deploy workflow) and this README, working from the team's own product idea and spec. The team directed the work, reviewed it, and is responsible for it.
+
+### AI features inside the app
+**This prototype calls no external AI APIs and sends no data to any server.** Everything runs in the browser:
+
+| Feature | How it works in this prototype | Plan for production |
+|---|---|---|
+| Page count, colour pages, blank pages, edge check | **Real.** Each PDF page is rendered with [pdf.js](https://mozilla.github.io/pdf.js/) and its pixels are analysed on the device. | Same, on the server for office files |
+| Price quote | **Real and exact.** Counted pages × the shop's own rates. No AI guessing. | Same |
+| Scan cleanup | **Real.** Our own canvas algorithm finds the paper (Otsu threshold), searches for the minimum-area rectangle to get the skew angle, rotates, crops and normalises the background. | Add perspective correction |
+| File naming and folders | **Rule-based stand-in.** It reads the PDF title or first-page text and matches keywords. | LLM API (provider to be chosen) |
+| Settings suggestions | **Rule-based stand-in** | LLM API |
+| CV maker (English / বাংলা) | **Template-based stand-in** that polishes the answers into a fixed layout | LLM API |
+| Office file page count | **Estimate** from file size, clearly labelled in the app | Server-side conversion to PDF, then exact count |
+
+SMS codes, bKash, the map, the printer connection and the backend are **simulated** in the prototype. Data is stored in your browser's `localStorage` and synced between tabs with `BroadcastChannel`, so you can open the customer and shop apps in two tabs.
+
+### Open-source libraries
+- [React](https://react.dev) (MIT) and [Vite](https://vite.dev) (MIT)
+- [pdf.js / pdfjs-dist](https://github.com/mozilla/pdf.js) (Apache 2.0)
+- Fonts: [Inter](https://rsms.me/inter/) and [Hind Siliguri](https://fonts.google.com/specimen/Hind+Siliguri) via Google Fonts (SIL Open Font License)
+- Sample PDFs generated with [ReportLab](https://www.reportlab.com/) (`scripts/make_samples.py`)
+
+## Run it locally
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static site in dist/
+```
+
+Every push to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`.
+
+## Project structure
+
+```
+src/
+  App.jsx        page layout: two phones, demo guide, demo tools
+  Customer.jsx   customer app screens
+  Shop.jsx       shop app screens
+  ai.js          file analysis, warnings, suggestions, price quote
+  scan.js        scan cleanup and sample photo
+  cv.js          CV writer (English / Bangla)
+  store.js       mock backend: state, persistence, sample data
+  config.js      app name and tagline
+```
+
+## Roadmap
+- **Before the finale (Dec 21):** real backend with SMS OTP, real printing from an Android phone to a Wi-Fi printer (IPP/Mopria), a tested Wi-Fi print box for USB printers like the LaserJet 1020 and LBP2900, LLM-powered naming and CVs, passport photo crop, and a pilot with 2–3 shops near campus.
+- **Next:** AI typing from voice and handwriting, home delivery, bKash online checkout, and an AI error helper in Bangla.
+- **Later:** pre-configured print boxes for shops, and expansion to other cities.
+
+## Business model
+Free for customers, always. Free tier for shops, then a small monthly fee for extras: a top spot on the map, sales reports and bKash online checkout. Later, a small fee per online-paid job, and selling or renting pre-set Wi-Fi print boxes.
+
+## License
+[MIT](LICENSE)
