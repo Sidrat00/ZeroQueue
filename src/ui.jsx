@@ -42,11 +42,32 @@ export function I({ n, s = 20, w = 2, fill }) {
   )
 }
 
+const BOOT = Date.now()
+
+function Splash() {
+  const [on, setOn] = useState(() => Date.now() - BOOT < 1500)
+  useEffect(() => { if (!on) return; const id = setTimeout(() => setOn(false), 4200); return () => clearTimeout(id) }, [on])
+  if (!on) return null
+  return (
+    <div className="splash" aria-hidden onClick={() => setOn(false)}>
+      <div className="sp-printer"><div className="sp-slot" /></div>
+      <div className="sp-paper-wrap">
+        <div className="sp-paper">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="sp-line">ZeroQueue</div>)}
+        </div>
+      </div>
+      <div className="sp-tray" />
+      <div className="sp-tag">Send from home. Print next door.</div>
+    </div>
+  )
+}
+
 export function Phone({ children, shop, banner, onBanner }) {
   const t = useClock()
   return (
     <div className={'phone' + (shop ? ' shopapp' : '')}>
       <div className="screen">
+        <Splash />
         <div className="statusbar">
           <span>{new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</span>
           <div className="notch" />
