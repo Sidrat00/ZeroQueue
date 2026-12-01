@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY } from './store'
 import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown } from './ui'
@@ -55,61 +55,128 @@ export default function Customer() {
 }
 
 /* ---------------- login ---------------- */
-function Login() {
-  const [name, setName] = useState('Nafisa Rahman')
-  const [phone, setPhone] = useState('01700-000217')
-  const [step, setStep] = useState('phone')
-  const [code, setCode] = useState(['', '', '', ''])
-  const [err, setErr] = useState('')
+const digits = (p) => p.replace(/\D/g, '')
+// Demo only: a real build hashes PINs on the server. This keeps plain PINs out of localStorage.
+const pinHash = (pin, phone) => { let h = 2166136261; for (const ch of pin + ':' + digits(phone)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) } return (h >>> 0).toString(36) }
+
+function CodeBoxes({ value, onChange, secret, onDone, autoFocus }) {
   const refs = [useRef(), useRef(), useRef(), useRef()]
-  const valid = name.trim().length > 1 && phone.replace(/\D/g, '').length === 11
-  const [otp, setOtp] = useState('')
-  const send = () => {
-    const c = String(1000 + Math.floor(Math.random() * 9000))
-    setOtp(c); setCode(['', '', '', '']); setErr(''); setState({ sms: null }); setTimeout(() => setState({ sms: c }), 30)
-    setStep('otp'); setTimeout(() => refs[0].current?.focus(), 100)
-  }
-  const verify = (c = code) => {
-    if (c.join('') !== otp) { setErr('That code is not right. Check the SMS and try again.'); return }
-    const first = name.trim().split(' ')[0]
-    const t = now()
-    const past = [
-      { id: 'h-' + uid(), code: 'P7Q2', shopId: 's2', mine: true, customer: { name: first, phone }, file: { name: 'Lab report cover page', type: 'PDF', pages: 1, colorPages: 1 }, settings: { color: 'color', sides: 'single', copies: 1, paper: 'A4', quality: 'normal' }, price: 12, status: 'paid', createdAt: t - 6 * DAY, printedAt: t - 6 * DAY + 6e5, paidAt: t - 6 * DAY + 9e5, payment: 'cash', fileExpiresAt: t - 5 * DAY, log: [], rated: 5 },
-      { id: 'h-' + uid(), code: 'K2M9', shopId: 's1', mine: true, customer: { name: first, phone }, file: { name: 'Admission form', type: 'PDF', pages: 4, colorPages: 0 }, settings: { color: 'bw', sides: 'single', copies: 2, paper: 'A4', quality: 'normal' }, price: 24, status: 'paid', createdAt: t - 3 * DAY, printedAt: t - 3 * DAY + 6e5, paidAt: t - 3 * DAY + 9e5, payment: 'bkash', txn: '8AK31PQ0ZX', fileExpiresAt: t - 2 * DAY, log: [], ledgerOnly: true, archived: true },
-    ]
-    setState((s) => ({ user: { name: first, fullName: name.trim(), phone }, sms: null, jobs: [...s.jobs, ...past] }))
-  }
+  useEffect(() => { if (autoFocus) setTimeout(() => refs[0].current?.focus(), 80) }, [autoFocus]) // eslint-disable-line
   const type = (i, v) => {
     const d = v.replace(/\D/g, '').slice(-1)
-    const c = [...code]; c[i] = d; setCode(c); setErr('')
+    const c = [...value]; c[i] = d; onChange(c)
     if (d && i < 3) refs[i + 1].current?.focus()
-    if (c.every(Boolean)) verify(c)
+    if (c.every(Boolean)) onDone?.(c.join(''))
   }
   return (
-    <div className="body" style={{ paddingTop: 30 }}>
+    <div className="otp">
+      {value.map((c, i) => <input key={i} ref={refs[i]} value={c} type={secret ? 'password' : 'text'} inputMode="numeric" autoComplete="off" onChange={(e) => type(i, e.target.value)} onKeyDown={(e) => e.key === 'Backspace' && !c && i && refs[i - 1].current?.focus()} />)}
+    </div>
+  )
+}
+
+const EMPTY = ['', '', '', '']
+
+function Login() {
+  const accounts = useStore((s) => s.accounts || {})
+  const [mode, setMode] = useState(Object.keys(accounts).length ? 'login' : 'signup') // login | signup | forgot
+  const [step, setStep] = useState('form') // form | otp | pin
+  const [name, setName] = useState('Nafisa Rahman')
+  const [phone, setPhone] = useState('01700-000217')
+  const [code, setCode] = useState(EMPTY)
+  const [pin1, setPin1] = useState(EMPTY)
+  const [pin2, setPin2] = useState(EMPTY)
+  const [otp, setOtp] = useState('')
+  const [err, setErr] = useState('')
+  const acct = accounts[digits(phone)]
+  const phoneOk = digits(phone).length === 11
+  const switchMode = (m) => { setMode(m); setStep('form'); setErr(''); setCode(EMPTY); setPin1(EMPTY); setPin2(EMPTY) }
+
+  const signIn = (acc, ph, isNew) => {
+    const first = acc.name.split(' ')[0]
+    const t = now()
+    const past = isNew ? [
+      { id: 'h-' + uid(), code: 'P7Q2', shopId: 's2', mine: true, customer: { name: first, phone: ph }, file: { name: 'Lab report cover page', type: 'PDF', pages: 1, colorPages: 1 }, settings: { color: 'color', sides: 'single', copies: 1, paper: 'A4', quality: 'normal' }, price: 12, status: 'paid', createdAt: t - 6 * DAY, printedAt: t - 6 * DAY + 6e5, paidAt: t - 6 * DAY + 9e5, payment: 'cash', fileExpiresAt: t - 5 * DAY, log: [], rated: 5 },
+      { id: 'h-' + uid(), code: 'K2M9', shopId: 's1', mine: true, customer: { name: first, phone: ph }, file: { name: 'Admission form', type: 'PDF', pages: 4, colorPages: 0 }, settings: { color: 'bw', sides: 'single', copies: 2, paper: 'A4', quality: 'normal' }, price: 24, status: 'paid', createdAt: t - 3 * DAY, printedAt: t - 3 * DAY + 6e5, paidAt: t - 3 * DAY + 9e5, payment: 'bkash', txn: '8AK31PQ0ZX', fileExpiresAt: t - 2 * DAY, log: [], ledgerOnly: true, archived: true },
+    ] : []
+    setState((s) => ({ user: { name: first, fullName: acc.name, phone: ph }, sms: null, jobs: [...s.jobs, ...past] }))
+  }
+
+  const sendCode = () => {
+    if (mode === 'signup' && acct) { setErr('This number already has an account. Log in with your PIN instead.'); return }
+    if (mode === 'forgot' && !acct) { setErr('No account found for this number. Sign up first.'); return }
+    const c = String(1000 + Math.floor(Math.random() * 9000))
+    setOtp(c); setCode(EMPTY); setErr(''); setState({ sms: null }); setTimeout(() => setState({ sms: c }), 30)
+    setStep('otp')
+  }
+  const checkCode = (c) => {
+    if (c !== otp) { setErr('That code is not right. Check the SMS and try again.'); return }
+    setErr(''); setState({ sms: null }); setStep('pin')
+  }
+  const savePin = () => {
+    const a = pin1.join(''), b = pin2.join('')
+    if (a.length < 4) { setErr('Choose 4 digits.'); return }
+    if (a !== b) { setErr("The two PINs don't match. Try again."); setPin2(EMPTY); return }
+    if (/^(\d)\1{3}$/.test(a) || a === '1234') { setErr('That PIN is too easy to guess. Pick another one.'); return }
+    const key = digits(phone)
+    const acc = mode === 'signup' ? { name: name.trim(), pin: pinHash(a, phone) } : { ...accounts[key], pin: pinHash(a, phone) }
+    setState((s) => ({ accounts: { ...(s.accounts || {}), [key]: acc } }))
+    signIn(acc, phone, mode === 'signup')
+  }
+  const logIn = (p = pin1.join('')) => {
+    if (!acct) { setErr('No account found for this number. Sign up first.'); return }
+    if (pinHash(p, phone) !== acct.pin) { setErr('Wrong PIN. Try again, or tap "Forgot PIN".'); setPin1(EMPTY); return }
+    signIn(acct, phone, false)
+  }
+
+  const title = { login: 'Welcome back', signup: 'Create your account', forgot: 'Reset your PIN' }[mode]
+  return (
+    <div className="body" style={{ paddingTop: 26 }}>
       <div className="logo" style={{ fontSize: 26, marginBottom: 8 }}><div className="logo-mark" style={{ width: 44, height: 44 }}><I n="printer" s={24} /></div>{APP_NAME}</div>
-      <p className="muted" style={{ marginBottom: 26 }}>{TAGLINE}</p>
-      {step === 'phone' ? (
+      <p className="muted" style={{ marginBottom: 18 }}>{TAGLINE}</p>
+      {mode !== 'forgot' && <div className="tabs2"><Chips value={mode} onChange={switchMode} options={[['login', 'Log in'], ['signup', 'Sign up']]} /></div>}
+      <h3 style={{ marginBottom: 4 }}>{title}</h3>
+
+      {step === 'form' && mode === 'login' && (
         <>
-          <h3 style={{ marginBottom: 4 }}>Sign up once</h3>
-          <p className="small muted" style={{ marginBottom: 16 }}>No password to forget. One account works at every shop.</p>
-          <label className="field"><span>Your name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label className="field"><span>Phone number</span><input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
-          <button className="btn" disabled={!valid} onClick={send}>Send SMS code</button>
-          <p className="tiny muted" style={{ marginTop: 14, textAlign: 'center' }}>Demo: no real SMS is sent. A random code appears as a notification.</p>
-        </>
-      ) : (
-        <>
-          <h3 style={{ marginBottom: 4 }}>Enter the 4-digit code</h3>
-          <p className="small muted">Sent to {phone}</p>
-          <div className="otp">
-            {code.map((c, i) => <input key={i} ref={refs[i]} value={c} inputMode="numeric" onChange={(e) => type(i, e.target.value)} onKeyDown={(e) => e.key === 'Backspace' && !c && i && refs[i - 1].current?.focus()} />)}
-          </div>
+          <p className="small muted" style={{ marginBottom: 14 }}>Enter your phone number and 4-digit PIN.</p>
+          <label className="field"><span>Phone number</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
+          <div className="field"><span>PIN</span><CodeBoxes value={pin1} onChange={(v) => { setPin1(v); setErr('') }} secret onDone={logIn} /></div>
           {err && <Alert tone="red">{err}</Alert>}
-          <Alert tone="blue" icon="msg">Demo: no real SMS is sent. Your code this time is <b>{otp}</b>. A new random code is made every time you tap Send.</Alert>
-          <button className="btn" onClick={() => { const c = otp.split(''); setCode(c); verify(c) }}>Use code from SMS</button>
-          <button className="btn ghost" style={{ marginTop: 8 }} onClick={send}>Send a new code</button>
-          <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setStep('phone')}>Change number</button>
+          <button className="btn" disabled={!phoneOk || pin1.join('').length < 4} onClick={() => logIn()}>Log in</button>
+          <button className="btn ghost sm" style={{ margin: '12px auto 0' }} onClick={() => switchMode('forgot')}>Forgot PIN?</button>
+        </>
+      )}
+
+      {step === 'form' && mode !== 'login' && (
+        <>
+          <p className="small muted" style={{ marginBottom: 14 }}>{mode === 'signup' ? "We'll text you a code to check it's your number. Then you choose a 4-digit PIN." : "We'll text a one-time code to your number. Then you choose a new PIN."}</p>
+          {mode === 'signup' && <label className="field"><span>Your name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>}
+          <label className="field"><span>Phone number</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
+          {err && <Alert tone="red">{err}</Alert>}
+          <button className="btn" disabled={!phoneOk || (mode === 'signup' && name.trim().length < 2)} onClick={sendCode}>Send SMS code</button>
+          {mode === 'forgot' && <button className="btn ghost sm" style={{ margin: '12px auto 0' }} onClick={() => switchMode('login')}>Back to log in</button>}
+        </>
+      )}
+
+      {step === 'otp' && (
+        <>
+          <p className="small muted">Enter the one-time code sent to {phone}</p>
+          <CodeBoxes value={code} onChange={(v) => { setCode(v); setErr('') }} onDone={checkCode} autoFocus />
+          {err && <Alert tone="red">{err}</Alert>}
+          <Alert tone="blue" icon="msg">Demo: no real SMS is sent. Your code this time is <b>{otp}</b>.</Alert>
+          <button className="btn" onClick={() => { setCode(otp.split('')); checkCode(otp) }}>Use code from SMS</button>
+          <button className="btn ghost" style={{ marginTop: 8 }} onClick={sendCode}>Send a new code</button>
+        </>
+      )}
+
+      {step === 'pin' && (
+        <>
+          <p className="small muted" style={{ marginBottom: 6 }}>{mode === 'signup' ? 'Number verified. Choose a 4-digit PIN. You will use it to log in.' : 'Number verified. Choose a new 4-digit PIN.'}</p>
+          <div className="field"><span>{mode === 'signup' ? 'New PIN' : 'New PIN'}</span><CodeBoxes value={pin1} onChange={(v) => { setPin1(v); setErr('') }} secret autoFocus /></div>
+          <div className="field"><span>Type it again</span><CodeBoxes value={pin2} onChange={(v) => { setPin2(v); setErr('') }} secret /></div>
+          {err && <Alert tone="red">{err}</Alert>}
+          <button className="btn" disabled={pin1.join('').length < 4 || pin2.join('').length < 4} onClick={savePin}>{mode === 'signup' ? 'Create account' : 'Save PIN and log in'}</button>
         </>
       )}
     </div>

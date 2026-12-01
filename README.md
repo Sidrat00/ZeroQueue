@@ -19,7 +19,9 @@ Customers send files to photocopy shops over WhatsApp or Gmail. The shopkeeper s
 The page shows two phones side by side, sharing live data. On a phone screen you can switch between them.
 
 **Customer app**
-- Passwordless sign-up with an SMS code (simulated: a new random 4-digit code is shown on screen each time)
+- Sign up with your phone number: an SMS code checks the number, then you choose a 4-digit PIN to log in with
+- Forgot your PIN? Get a one-time SMS code, then set a new PIN (SMS is simulated: a new random code is shown on screen each time)
+- Opening animation: tap the printer, the ZeroQueue page prints out and drops, then sign-in slides up
 - Upload a PDF, Word, PowerPoint or image file, or try a bundled sample
 - **AI check** that counts pages exactly, finds the pages that really have colour, flags blank pages and content near the edge, and warns about low resolution
 - **AI naming** that turns `scan_0042.pdf` into “Certificate of Achievement” and sorts it into a folder
@@ -71,7 +73,7 @@ The competition asks teams to disclose all AI tools and APIs used. Here is every
 | CV maker (English / বাংলা) | **Template-based stand-in** that polishes the answers into a fixed layout | LLM API |
 | Office file page count | **Estimate** from file size, clearly labelled in the app | Server-side conversion to PDF, then exact count |
 
-SMS codes, bKash, the map, the printer connection and the backend are **simulated** in the prototype. Data is stored in your browser's `localStorage` and synced between tabs with `BroadcastChannel`, so you can open the customer and shop apps in two tabs.
+SMS codes, bKash, the map, the printer connection and the backend are **simulated** in the prototype. Data is stored in your browser's `localStorage` (PINs are kept only as a hash, never as plain digits; a real build would check them on the server) and synced between tabs with `BroadcastChannel`, so you can open the customer and shop apps in two tabs.
 
 ### Open-source libraries
 - [React](https://react.dev) (MIT) and [Vite](https://vite.dev) (MIT)

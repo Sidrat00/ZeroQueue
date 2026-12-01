@@ -74,11 +74,12 @@ function Intro({ shop, stage, onTap }) {
 
 export function Phone({ children, shop, banner, onBanner }) {
   const t = useClock()
-  const [stage, setStage] = useState('idle') // idle → printing → slide → gone
+  const [stage, setStage] = useState('idle') // idle → printing → falling → slide → gone
   const start = () => {
     setStage('printing')
-    setTimeout(() => setStage('slide'), 2300)
-    setTimeout(() => setStage('gone'), 3100)
+    setTimeout(() => setStage('falling'), 2100)
+    setTimeout(() => setStage('slide'), 2850)
+    setTimeout(() => setStage('gone'), 3700)
   }
   return (
     <div className={'phone' + (shop ? ' shopapp' : '')}>

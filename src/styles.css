@@ -545,3 +545,16 @@ body{background:linear-gradient(180deg,#121416 0%,#1d252c 22%,#3f505d 45%,#6c7f8
 .intro-word,.screen .logo{background:linear-gradient(180deg,#e9ecef 0%,#aab0b6 30%,#4c5258 50%,#2a2e33 56%,#9aa1a8 74%,#d7dbdf 88%,#7e858c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 1px 0 rgba(255,255,255,.9)) drop-shadow(0 1.5px 1px rgba(0,0,0,.35))}
 .screen .logo .logo-mark{-webkit-background-clip:border-box;background-clip:border-box;color:var(--onyx)}
+
+/* paper drop: after printing, the page lets go of the printer and falls before sign-in slides up */
+.intro.falling .intro-paper-clip,.intro.slide .intro-paper-clip{overflow:visible}
+.intro.falling .intro-paper,.intro.slide .intro-paper{animation:paper-drop .9s cubic-bezier(.55,0,.75,.45) forwards;transform-origin:30% 0}
+@keyframes paper-drop{
+  0%{transform:translateY(0) rotate(0)}
+  18%{transform:translateY(-6px) rotate(-2deg)}
+  45%{transform:translateY(60px) rotate(5deg);opacity:1}
+  100%{transform:translateY(520px) rotate(14deg);opacity:.85}
+}
+.intro.falling .intro-printer svg{animation:printer-nudge .35s ease-out}
+@keyframes printer-nudge{0%{transform:translateY(0)}40%{transform:translateY(-3px)}100%{transform:translateY(0)}}
+.intro.falling .intro-cta{animation:none;opacity:.6}
