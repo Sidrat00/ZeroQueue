@@ -454,3 +454,5 @@ body{background:var(--q);color:var(--sap)}
 .tagline{color:var(--ink-2);opacity:1}
 .foot,.foot a{color:var(--ink-2)}
 .appbar h2{font-size:19px}
+.hero h3,.hero p{color:var(--sap)}
+.hero>*{position:relative;z-index:1}
