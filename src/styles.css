@@ -226,3 +226,32 @@ textarea.input{resize:vertical;min-height:64px;font-size:14px}
   .cv-print,.cv-print *{visibility:visible}
   .cv-print{position:fixed;left:0;top:0;width:100%;box-shadow:none;font-size:12px}
 }
+
+/* ===== Brand palette: Sceptre Red #4D0E12 · Cerulean Blue #A5BCD6 · Transparent Yellow #F5EFC6 ===== */
+:root{
+  --brand:#4D0E12; --brand-2:#6b1a1f; --brand-soft:#F5EFC6; --ink:#4D0E12; --ink-2:#5c2a2d; --muted:#7f6264;
+  --line:#e8dfc8; --bg:#FBF8E8; --shop:#4D0E12; --shop-2:#6b1a1f; --blue:#3f5f86; --blue-soft:#e4ecf5;
+}
+body{background:radial-gradient(1100px 600px at 5% -10%,#d3e0ee 0,transparent 60%),radial-gradient(900px 600px at 100% 0,#F5EFC6 0,transparent 55%),#f5f1e4}
+.logo-mark{background:#4D0E12;box-shadow:0 4px 12px rgba(77,14,18,.3)}
+.seg button.on{background:#4D0E12}
+.hero{background:linear-gradient(135deg,#4D0E12,#6b1a1f)}
+.hero:after{background:rgba(165,188,214,.22)}
+.qa .ico{background:#A5BCD6;color:#4D0E12}
+.chip.on{border-color:#4D0E12;background:#F5EFC6;color:#4D0E12}
+.shopapp .chip.on{border-color:#4D0E12;background:#A5BCD6;color:#4D0E12}
+.shopapp .screen{background:#eef3f8}
+.shopapp .back{color:#4D0E12}
+.avatar{background:#6b1a1f}
+.step.done .n{background:#4D0E12;border-color:#4D0E12}
+.dot{background:#A5BCD6;box-shadow:0 0 0 2px #4D0E12}.dot.shop{background:#4D0E12;box-shadow:none}
+.pin .pb{background:#4D0E12}.pin .pt{border-top-color:#4D0E12}
+.ai-tag{color:#4D0E12;background:#A5BCD6}
+.spin{border-color:#A5BCD6;border-top-color:#4D0E12}
+.alert.blue{background:#e4ecf5;color:#263f5e}
+.alert.green{background:#F5EFC6;color:#4D0E12}
+.pill.blue{background:#e4ecf5;color:#3f5f86}
+.drop{border-color:#A5BCD6}
+.drop:hover{background:#F5EFC6;border-color:#4D0E12}
+.receipt,.card{color:var(--ink)}
+.me{background:#3f5f86}
