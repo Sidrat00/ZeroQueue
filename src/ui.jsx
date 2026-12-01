@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useStore, now, STATUS } from './store'
 
 const P = {
@@ -42,11 +42,63 @@ export function I({ n, s = 20, w = 2, fill }) {
   )
 }
 
+// Welcome screen: silver wordmark and printer on an ink-wash background (drawn in SVG, no photos).
+function Welcome({ shop }) {
+  const [on, setOn] = useState(true)
+  const id = useId().replace(/:/g, '')
+  if (!on) return null
+  return (
+    <button className="welcome" onClick={() => setOn(false)} aria-label={shop ? 'Open the shop app' : 'Go to sign in'}>
+      <svg className="wash" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden>
+        <defs>
+          <filter id={'ink' + id} x="-20%" y="-20%" width="140%" height="140%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="4" />
+            <feDisplacementMap in="SourceGraphic" scale="70" />
+            <feGaussianBlur stdDeviation="13" />
+          </filter>
+          <filter id={'edge' + id}><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="4" seed="9" /><feDisplacementMap in="SourceGraphic" scale="12" /></filter>
+          <filter id={'grain' + id}><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="2" /><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncA type="table" tableValues="0 0.16" /></feComponentTransfer></filter>
+        </defs>
+        <rect width="400" height="800" fill="#f3efe9" />
+        <g filter={`url(#ink${id})`}>
+          <ellipse cx="80" cy="560" rx="170" ry="210" fill="#f2c8b0" />
+          <ellipse cx="330" cy="620" rx="170" ry="220" fill="#f0a38f" />
+          <ellipse cx="120" cy="700" rx="140" ry="120" fill="#f3d36b" />
+          <ellipse cx="230" cy="520" rx="120" ry="150" fill="#d9466f" />
+          <ellipse cx="40" cy="470" rx="90" ry="110" fill="#e0526b" />
+          <ellipse cx="360" cy="470" rx="80" ry="120" fill="#e86d7f" />
+          <ellipse cx="150" cy="600" rx="60" ry="90" fill="#f5e08a" />
+          <rect x="-40" y="300" width="480" height="110" rx="50" fill="#2a76bd" />
+          <ellipse cx="260" cy="420" rx="90" ry="70" fill="#2f7cc4" />
+          <ellipse cx="60" cy="380" rx="80" ry="60" fill="#3d8bd0" />
+          <ellipse cx="200" cy="760" rx="220" ry="80" fill="#f7e9e2" />
+        </g>
+        <path filter={`url(#edge${id})`} d="M-20 -20H420V292C400 300 385 270 372 296C352 330 330 300 300 312C270 324 250 352 228 378C210 340 190 318 160 316C130 314 120 290 96 330C84 356 70 330 52 318C30 304 10 318 -20 322Z" fill="#163a6b" opacity=".85" transform="translate(0 6)" />
+        <path filter={`url(#edge${id})`} d="M-20 -20H420V292C400 300 385 270 372 296C352 330 330 300 300 312C270 324 250 352 228 378C210 340 190 318 160 316C130 314 120 290 96 330C84 356 70 330 52 318C30 304 10 318 -20 322Z" fill="#faf8f6" />
+        <rect width="400" height="800" filter={`url(#grain${id})`} />
+      </svg>
+      <div className="wm">ZeroQueue</div>
+      <svg className="wm-printer" viewBox="0 0 64 64" aria-hidden>
+        <defs>
+          <linearGradient id={'chrome' + id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" /><stop offset=".35" stopColor="#c8ccd1" /><stop offset=".52" stopColor="#6f757c" /><stop offset=".66" stopColor="#eef0f2" /><stop offset="1" stopColor="#9aa0a7" />
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke={`url(#chrome${id})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 24V8h28v16M18 46h-6a4 4 0 01-4-4V30a6 6 0 016-6h36a6 6 0 016 6v12a4 4 0 01-4 4h-6M18 38h28v18H18z" />
+        </g>
+      </svg>
+      <div className="wm-cta">{shop ? 'Tap to open the shop' : 'Tap to sign in or sign up'}</div>
+    </button>
+  )
+}
+
 export function Phone({ children, shop, banner, onBanner }) {
   const t = useClock()
   return (
     <div className={'phone' + (shop ? ' shopapp' : '')}>
       <div className="screen">
+        <Welcome shop={shop} />
         <div className="statusbar">
           <span>{new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</span>
           <div className="notch" />
