@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, taka, fmtTime, maskPhone, fileGone, SHOP_ID } from './store'
 import { Phone, AppBar, I, Pill, Alert, Chips, Thumb, Switch, useJobWatcher, Countdown } from './ui'
 import { settingsText } from './ai'
+import { Login } from './Customer'
+import { APP_NAME } from './config'
 import { useT, useLang, setLang, bnNum } from './i18n'
 
 const SHOP_STATUS = {
@@ -26,6 +28,9 @@ export default function Shop() {
   const [banner, setBanner] = useJobWatcher(mine, describe)
   const needs = mine.filter((j) => ['sent', 'approved'].includes(j.status) || (j.status === 'printed' && j.paymentChoice)).length
   const t = useT('shop')
+  const shopUser = useStore((s) => s.shopUser)
+  const shopSms = useStore((s) => s.shopSms)
+  if (!shopUser) return <Phone shop banner={shopSms && { title: 'Messages · now', text: `Demo SMS: your ${APP_NAME} shop code is ${shopSms}. Don't share it with anyone.`, icon: 'msg', color: '#34c759' }}><Login side="shop" /></Phone>
   const nav = [['queue', 'queue', 'Queue'], ['ledger', 'ledger', 'Ledger'], ['settings', 'gear', 'Shop'], ['profile', 'user', 'Profile']]
   const openJob = open && mine.find((j) => j.id === open)
   const focus = openJob?.status === 'approved' // print view: only this file on screen
@@ -343,6 +348,7 @@ function ShopProfile() {
           <label className="field"><span>{t('Opening hours')}</span><input className="input" value={hours} onChange={(e) => upd({ hours: e.target.value })} /></label>
           <dl className="kv"><dt>{t('Phone number')}</dt><dd>{shop.phone}</dd><dt>bKash</dt><dd>{shop.bkash}</dd><dt>{t('Address')}</dt><dd>{shop.address}</dd><dt>{t('Printer')}</dt><dd>{shop.printer}</dd></dl>
         </div>
+        <button className="btn danger" style={{ marginTop: 6 }} onClick={() => setState({ shopUser: null })}><I n="logout" s={17} /> {t('Sign out')}</button>
       </div>
     </>
   )

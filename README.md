@@ -20,6 +20,7 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 
 **Customer app**
 - Sign up with your phone number: an SMS code checks the number, then you choose a 4-digit PIN to log in with
+- Shop owners also sign up and log in with their shop phone number, an SMS code and a 4-digit PIN
 - Profile pages for the customer (name, PIN change, stats, sign out) and the shopkeeper (owner, hours, weekly totals)
 - English / বাংলা switch in each profile (main screens are translated; deeper screens are still English in the prototype)
 - History sorted by the most recently shared file, grouped by day

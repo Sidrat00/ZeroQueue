@@ -56,7 +56,7 @@ function seed() {
 }
 
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.shops) return { ...s, sms: null } } catch { /* ignore */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.shops) return { ...s, sms: null, shopSms: null } } catch { /* ignore */ }
   return seed()
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS } from './store'
+import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS, SHOP_ID } from './store'
 import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText } from './ai'
@@ -79,12 +79,15 @@ function CodeBoxes({ value, onChange, secret, onDone, autoFocus }) {
 
 const EMPTY = ['', '', '', '']
 
-function Login() {
-  const accounts = useStore((s) => s.accounts || {})
+export function Login({ side = 'customer' }) {
+  const shopSide = side === 'shop'
+  const AK = shopSide ? 'shopAccounts' : 'accounts'
+  const SK = shopSide ? 'shopSms' : 'sms'
+  const accounts = useStore((s) => s[AK] || {})
   const [mode, setMode] = useState(Object.keys(accounts).length ? 'login' : 'signup') // login | signup | forgot
   const [step, setStep] = useState('form') // form | otp | pin
-  const [name, setName] = useState('Nafisa Rahman')
-  const [phone, setPhone] = useState('01700-000217')
+  const [name, setName] = useState(shopSide ? 'Abdur Rahman' : 'Nafisa Rahman')
+  const [phone, setPhone] = useState(shopSide ? '01700-000101' : '01700-000217')
   const [code, setCode] = useState(EMPTY)
   const [pin1, setPin1] = useState(EMPTY)
   const [pin2, setPin2] = useState(EMPTY)
@@ -95,6 +98,10 @@ function Login() {
   const switchMode = (m) => { setMode(m); setStep('form'); setErr(''); setCode(EMPTY); setPin1(EMPTY); setPin2(EMPTY) }
 
   const signIn = (acc, ph, isNew) => {
+    if (shopSide) {
+      setState((s) => ({ shopUser: { name: acc.name, phone: ph }, shopSms: null, shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, owner: acc.name } : x)) }))
+      return
+    }
     const first = acc.name.split(' ')[0]
     const t = now()
     const past = isNew ? [
@@ -108,12 +115,12 @@ function Login() {
     if (mode === 'signup' && acct) { setErr('This number already has an account. Log in with your PIN instead.'); return }
     if (mode === 'forgot' && !acct) { setErr('No account found for this number. Sign up first.'); return }
     const c = String(1000 + Math.floor(Math.random() * 9000))
-    setOtp(c); setCode(EMPTY); setErr(''); setState({ sms: null }); setTimeout(() => setState({ sms: c }), 30)
+    setOtp(c); setCode(EMPTY); setErr(''); setState({ [SK]: null }); setTimeout(() => setState({ [SK]: c }), 30)
     setStep('otp')
   }
   const checkCode = (c) => {
     if (c !== otp) { setErr('That code is not right. Check the SMS and try again.'); return }
-    setErr(''); setState({ sms: null }); setStep('pin')
+    setErr(''); setState({ [SK]: null }); setStep('pin')
   }
   const savePin = () => {
     const a = pin1.join(''), b = pin2.join('')
@@ -122,7 +129,7 @@ function Login() {
     if (/^(\d)\1{3}$/.test(a) || a === '1234') { setErr('That PIN is too easy to guess. Pick another one.'); return }
     const key = digits(phone)
     const acc = mode === 'signup' ? { name: name.trim(), pin: pinHash(a, phone), created: now() } : { ...accounts[key], pin: pinHash(a, phone) }
-    setState((s) => ({ accounts: { ...(s.accounts || {}), [key]: acc } }))
+    setState((s) => ({ [AK]: { ...(s[AK] || {}), [key]: acc } }))
     signIn(acc, phone, mode === 'signup')
   }
   const logIn = (p = pin1.join('')) => {
@@ -131,18 +138,18 @@ function Login() {
     signIn(acct, phone, false)
   }
 
-  const title = { login: 'Welcome back', signup: 'Create your account', forgot: 'Reset your PIN' }[mode]
+  const title = { login: 'Welcome back', signup: shopSide ? 'Register your shop' : 'Create your account', forgot: 'Reset your PIN' }[mode]
   return (
     <div className="body" style={{ paddingTop: 26 }}>
       <div className="logo" style={{ fontSize: 26, marginBottom: 8 }}><div className="logo-mark" style={{ width: 44, height: 44 }}><I n="printer" s={24} /></div>{APP_NAME}</div>
-      <p className="muted" style={{ marginBottom: 18 }}>{TAGLINE}</p>
+      <p className="muted" style={{ marginBottom: 18 }}>{shopSide ? 'Shop owner app: take jobs, print, get paid.' : TAGLINE}</p>
       {mode !== 'forgot' && <div className="tabs2"><Chips value={mode} onChange={switchMode} options={[['login', 'Log in'], ['signup', 'Sign up']]} /></div>}
       <h3 style={{ marginBottom: 4 }}>{title}</h3>
 
       {step === 'form' && mode === 'login' && (
         <>
           <p className="small muted" style={{ marginBottom: 14 }}>Enter your phone number and 4-digit PIN.</p>
-          <label className="field"><span>Phone number</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
+          <label className="field"><span>{shopSide ? 'Shop phone number' : 'Phone number'}</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
           <div className="field"><span>PIN</span><CodeBoxes value={pin1} onChange={(v) => { setPin1(v); setErr('') }} secret onDone={logIn} /></div>
           {err && <Alert tone="red">{err}</Alert>}
           <button className="btn" disabled={!phoneOk || pin1.join('').length < 4} onClick={() => logIn()}>Log in</button>
@@ -153,8 +160,8 @@ function Login() {
       {step === 'form' && mode !== 'login' && (
         <>
           <p className="small muted" style={{ marginBottom: 14 }}>{mode === 'signup' ? "We'll text you a code to check it's your number. Then you choose a 4-digit PIN." : "We'll text a one-time code to your number. Then you choose a new PIN."}</p>
-          {mode === 'signup' && <label className="field"><span>Your name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>}
-          <label className="field"><span>Phone number</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
+          {mode === 'signup' && <label className="field"><span>{shopSide ? 'Owner name' : 'Your name'}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>}
+          <label className="field"><span>{shopSide ? 'Shop phone number' : 'Phone number'}</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
           {err && <Alert tone="red">{err}</Alert>}
           <button className="btn" disabled={!phoneOk || (mode === 'signup' && name.trim().length < 2)} onClick={sendCode}>Send SMS code</button>
           {mode === 'forgot' && <button className="btn ghost sm" style={{ margin: '12px auto 0' }} onClick={() => switchMode('login')}>Back to log in</button>}
