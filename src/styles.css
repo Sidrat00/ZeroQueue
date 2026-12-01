@@ -541,3 +541,7 @@ body{background:linear-gradient(180deg,#121416 0%,#1d252c 22%,#3f505d 45%,#6c7f8
 .intro-sub{letter-spacing:.08em;font-size:7px}
 /* printed page uses the main wordmark */
 .intro-word{font-family:'Unbounded',sans-serif;font-style:normal;font-weight:600;font-size:21px;letter-spacing:-.01em;transform:none;background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#0A0A0A;filter:none}
+/* silver chrome on the bold wordmark (printed page + sign-up logo) */
+.intro-word,.screen .logo{background:linear-gradient(180deg,#e9ecef 0%,#aab0b6 30%,#4c5258 50%,#2a2e33 56%,#9aa1a8 74%,#d7dbdf 88%,#7e858c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(255,255,255,.9)) drop-shadow(0 1.5px 1px rgba(0,0,0,.35))}
+.screen .logo .logo-mark{-webkit-background-clip:border-box;background-clip:border-box;color:var(--onyx)}
