@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS, SHOP_ID } from './store'
+import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS, SHOP_ID, endConnections } from './store'
 import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText } from './ai'
 import { cleanScan, samplePhoto } from './scan'
 import { CV_QUESTIONS, CV_SAMPLE, writeCV } from './cv'
 import { useT, useLang, setLang, bnNum } from './i18n'
+import { PhotoCapture, Avatar, demoAvatar, fmtDist, walkMins, mapDist } from './photo'
 
 const base = import.meta.env.BASE_URL
 
@@ -33,13 +34,40 @@ export default function Customer() {
   }, [])
   const [banner, setBanner] = useJobWatcher(mine, describe)
   const t = useT('customer')
+  const conns = useStore((s) => s.connections || [])
+  const seen = useRef({})
+  useEffect(() => {
+    for (const c of conns) {
+      if (c.customer.phone !== user?.phone) continue
+      const was = seen.current[c.id]; seen.current[c.id] = c.status
+      if (!was || was === c.status) continue
+      const shop = getState().shops.find((x) => x.id === c.shopId)
+      if (c.status === 'accepted') setBanner({ title: shop?.name, text: `${shop?.owner || 'The shop'} accepted your visit. Directions are open. Tap to see them.`, icon: 'check', color: 'var(--green)', visitId: c.id })
+      if (c.status === 'busy') setBanner({ title: shop?.name, text: 'The shop is busy right now. Try another shop nearby.', icon: 'clock', color: 'var(--red)', visitId: c.id })
+    }
+  }, [conns, user, setBanner])
+  // demo: sample shops answer on their own, and the customer "walks" closer every few seconds
+  useEffect(() => {
+    const id = setInterval(() => {
+      const s = getState(); if (!s.user) return
+      let changed = false
+      const next = (s.connections || []).map((c) => {
+        if (c.customer.phone !== s.user.phone) return c
+        if (c.status === 'pending' && c.shopId !== SHOP_ID && now() - c.createdAt > 2500) { changed = true; return { ...c, status: 'accepted', acceptedAt: now(), auto: true } }
+        if (c.status === 'accepted' && c.dist > 10) { changed = true; return { ...c, dist: Math.max(10, c.dist - 30) } }
+        return c
+      })
+      if (changed) setState({ connections: next })
+    }, 2500)
+    return () => clearInterval(id)
+  }, [])
 
   if (!user) return <Phone banner={sms && { title: 'Messages · now', text: `Demo SMS: your ${APP_NAME} code is ${sms}. Don't share it with anyone.`, icon: 'msg', color: '#34c759' }}><Login /></Phone>
 
-  const openBanner = () => { if (banner?.jobId) { setTab('home'); setStack([{ s: 'home' }, { s: 'job', id: banner.jobId }]) } setBanner(null) }
+  const openBanner = () => { if (banner?.jobId) { setTab('home'); setStack([{ s: 'home' }, { s: 'job', id: banner.jobId }]) } else if (banner?.visitId) { setTab('home'); setStack([{ s: 'home' }, { s: 'visit', id: banner.visitId }]) } setBanner(null) }
   const nav = [['home', 'home', 'Home'], ['map', 'map', 'Shops'], ['files', 'folder', 'Files'], ['history', 'receipt', 'History'], ['profile', 'user', 'Profile']]
   const props = { go, back, reset, cur, user }
-  const Screen = { home: Home, map: MapScreen, files: Files, history: History, profile: Profile, job: JobView, upload: Upload, configure: Configure, scan: Scan, cv: CVMaker }[cur.s]
+  const Screen = { home: Home, map: MapScreen, files: Files, history: History, profile: Profile, visit: Visit, job: JobView, upload: Upload, configure: Configure, scan: Scan, cv: CVMaker }[cur.s]
   const active = mine.filter((j) => !['paid', 'cancelled'].includes(j.status)).length
   return (
     <Phone banner={banner} onBanner={openBanner}>
@@ -98,6 +126,7 @@ export function Login({ side = 'customer' }) {
   const [shopName, setShopName] = useState('Rahman Photocopy & Computer')
   const [loc, setLoc] = useState({ address: '', lat: null, lng: null })
   const [pending, setPending] = useState(null)
+  const [selfie, setSelfie] = useState(null)
   const acct = accounts[digits(phone)]
   const phoneOk = digits(phone).length === 11
   const switchMode = (m) => { setMode(m); setStep('form'); setErr(''); setCode(EMPTY); setPin1(EMPTY); setPin2(EMPTY) }
@@ -113,7 +142,7 @@ export function Login({ side = 'customer' }) {
       { id: 'h-' + uid(), code: 'P7Q2', shopId: 's2', mine: true, customer: { name: first, phone: ph }, file: { name: 'Lab report cover page', type: 'PDF', pages: 1, colorPages: 1 }, settings: { color: 'color', sides: 'single', copies: 1, paper: 'A4', quality: 'normal' }, price: 12, status: 'paid', createdAt: t - 6 * DAY, printedAt: t - 6 * DAY + 6e5, paidAt: t - 6 * DAY + 9e5, payment: 'cash', fileExpiresAt: t - 5 * DAY, log: [], rated: 5 },
       { id: 'h-' + uid(), code: 'K2M9', shopId: 's1', mine: true, customer: { name: first, phone: ph }, file: { name: 'Admission form', type: 'PDF', pages: 4, colorPages: 0 }, settings: { color: 'bw', sides: 'single', copies: 2, paper: 'A4', quality: 'normal' }, price: 24, status: 'paid', createdAt: t - 3 * DAY, printedAt: t - 3 * DAY + 6e5, paidAt: t - 3 * DAY + 9e5, payment: 'bkash', txn: '8AK31PQ0ZX', fileExpiresAt: t - 2 * DAY, log: [], ledgerOnly: true, archived: true },
     ] : []
-    setState((s) => ({ user: { name: first, fullName: acc.name, phone: ph }, sms: null, jobs: [...s.jobs, ...past] }))
+    setState((s) => ({ user: { name: first, fullName: acc.name, phone: ph, photo: acc.photo || null }, sms: null, jobs: [...s.jobs, ...past] }))
   }
 
   const sendCode = () => {
@@ -135,11 +164,11 @@ export function Login({ side = 'customer' }) {
     const key = digits(phone)
     const acc = mode === 'signup' ? { name: name.trim(), pin: pinHash(a, phone), created: now() } : { ...accounts[key], pin: pinHash(a, phone) }
     setState((s) => ({ [AK]: { ...(s[AK] || {}), [key]: acc } }))
-    if (shopSide && mode === 'signup') { setPending(acc); setErr(''); setStep('map'); return }
+    if (shopSide && mode === 'signup') { setPending(acc); setErr(''); setStep('selfie'); return }
     signIn(acc, phone, mode === 'signup')
   }
   const saveLocation = () => {
-    setState((s) => ({ shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, name: shopName.trim() || x.name, address: loc.address, geo: loc.lat != null ? { lat: loc.lat, lng: loc.lng } : null, located: true, phone, bkash: phone } : x)) }))
+    setState((s) => ({ shops: s.shops.map((x) => (x.id === SHOP_ID ? { ...x, photo: selfie, photoAt: now(), name: shopName.trim() || x.name, address: loc.address, geo: loc.lat != null ? { lat: loc.lat, lng: loc.lng } : null, located: true, phone, bkash: phone } : x)) }))
     signIn(pending, phone, true)
   }
   const logIn = (p = pin1.join('')) => {
@@ -170,7 +199,7 @@ export function Login({ side = 'customer' }) {
 
       {step === 'form' && mode !== 'login' && (
         <>
-          <p className="small muted" style={{ marginBottom: 14 }}>{t(mode === 'signup' ? (shopSide ? "We'll text you a code, you choose a 4-digit PIN, then you set your shop's address on the map." : "We'll text you a code to check it's your number. Then you choose a 4-digit PIN.") : "We'll text a one-time code to your number. Then you choose a new PIN.")}</p>
+          <p className="small muted" style={{ marginBottom: 14 }}>{t(mode === 'signup' ? (shopSide ? "We'll text you a code, you choose a 4-digit PIN, take a selfie, then set your shop's address on the map." : "We'll text you a code to check it's your number. Then you choose a 4-digit PIN.") : "We'll text a one-time code to your number. Then you choose a new PIN.")}</p>
           {mode === 'signup' && <label className="field"><span>{t(shopSide ? 'Owner name' : 'Your name')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>}
           {mode === 'signup' && shopSide && <label className="field"><span>{t('Shop name')}</span><input className="input" value={shopName} onChange={(e) => setShopName(e.target.value)} /></label>}
           <label className="field"><span>{t(shopSide ? 'Shop phone number' : 'Phone number')}</span><input className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr('') }} /></label>
@@ -197,7 +226,15 @@ export function Login({ side = 'customer' }) {
           <div className="field"><span>{t('New PIN')}</span><CodeBoxes value={pin1} onChange={(v) => { setPin1(v); setErr('') }} secret autoFocus /></div>
           <div className="field"><span>{t('Type it again')}</span><CodeBoxes value={pin2} onChange={(v) => { setPin2(v); setErr('') }} secret /></div>
           {err && <Alert tone="red">{err}</Alert>}
-          <button className="btn" disabled={pin1.join('').length < 4 || pin2.join('').length < 4} onClick={savePin}>{t(mode === 'signup' ? (shopSide ? 'Next: shop address' : 'Create account') : 'Save PIN and log in')}</button>
+          <button className="btn" disabled={pin1.join('').length < 4 || pin2.join('').length < 4} onClick={savePin}>{t(mode === 'signup' ? (shopSide ? 'Next: your selfie' : 'Create account') : 'Save PIN and log in')}</button>
+        </>
+      )}
+
+      {step === 'selfie' && (
+        <>
+          <p className="small muted" style={{ marginBottom: 10 }}>{t('Take a clear selfie of your face. Customers see it so they can recognise you and know they are at the right shop. It also keeps everyone safe: it can be shared with the police if something goes wrong.')}</p>
+          <PhotoCapture value={selfie} onChange={setSelfie} seed={phone} required t={t} />
+          <button className="btn" style={{ marginTop: 12 }} disabled={!selfie} onClick={() => setStep('map')}>{t('Next: shop address')}</button>
         </>
       )}
 
@@ -217,6 +254,7 @@ function Home({ go, user }) {
   const t = useT('customer')
   const jobs = useStore((s) => s.jobs)
   const shops = useStore((s) => s.shops)
+  const visits = useStore((s) => (s.connections || []).filter((c) => c.customer.phone === user.phone && ['pending', 'accepted'].includes(c.status)))
   const active = jobs.filter((j) => j.mine && !['paid', 'cancelled'].includes(j.status)).sort((a, b) => b.createdAt - a.createdAt)
   const recent = [...new Set(jobs.filter((j) => j.mine).sort((a, b) => b.createdAt - a.createdAt).map((j) => j.shopId))].map((id) => shops.find((s) => s.id === id)).filter(Boolean)
   return (
@@ -232,6 +270,13 @@ function Home({ go, user }) {
           <button onClick={() => go('scan')}><span className="ico"><I n="scan" /></span>{t('Scan a page')}</button>
           <button onClick={() => go('cv')}><span className="ico"><I n="cv" /></span>{t('Make a CV')}</button>
         </div>
+        {visits.map((c) => { const sh = shops.find((x) => x.id === c.shopId); return (
+          <button key={c.id} className="visit-card" onClick={() => go('visit', { id: c.id })}>
+            <Avatar src={sh.photo || demoAvatar(sh.id)} name={sh.name} size={46} />
+            <div className="grow"><div className="tiny" style={{ opacity: 0.75 }}>{c.status === 'pending' ? t('Waiting for the shop to accept') : t('Visit accepted · directions open')}</div><div className="bold ell">{sh.name}</div>
+              {c.status === 'accepted' && <div className="small">{fmtDist(c.dist)} · ~{walkMins(c.dist)} min {t('walk')}</div>}</div>
+            <I n="dir" s={20} />
+          </button>) })}
         {active.length > 0 && <div className="section-t">{t('Active jobs')}</div>}
         {active.map((j) => <JobRow key={j.id} j={j} shop={shops.find((s) => s.id === j.shopId)} onClick={() => go('job', { id: j.id })} />)}
         {recent.length > 0 && <div className="section-t">{t('Your shops')}</div>}
@@ -318,12 +363,25 @@ function MapScreen({ go }) {
         ))}
         {blocked.length > 0 && <button className="btn ghost sm" style={{ margin: '8px auto' }} onClick={() => setState({ blocked: [] })}>Unblock {blocked.length} shop{blocked.length > 1 ? 's' : ''}</button>}
       </div>
-      {shop && <ShopSheet shop={shop} onClose={() => setSel(null)} onSend={() => { setSel(null); go('upload', { shopId: shop.id }) }} />}
+      {shop && <ShopSheet shop={shop} onClose={() => setSel(null)} onSend={() => { setSel(null); go('upload', { shopId: shop.id }) }} onVisit={(id) => { setSel(null); go('visit', { id }) }} />}
     </>
   )
 }
 
-function ShopSheet({ shop, onClose, onSend }) {
+export function requestVisit(shop) {
+  const s = getState()
+  const open = (s.connections || []).find((c) => c.shopId === shop.id && c.customer.phone === s.user.phone && ['pending', 'accepted'].includes(c.status))
+  if (open) return open.id
+  const d = mapDist(shop)
+  const c = { id: 'v-' + uid(), shopId: shop.id, customer: { name: s.user.name, phone: s.user.phone }, photo: s.user.photo || null, status: 'pending', dist: d, startDist: d, createdAt: now() }
+  setState((st) => ({ connections: [...(st.connections || []), c] }))
+  return c.id
+}
+
+function ShopSheet({ shop, onClose, onSend, onVisit }) {
+  const t = useT('customer')
+  const user = useStore((s) => s.user)
+  const visit = useStore((s) => (s.connections || []).find((c) => c.shopId === shop.id && c.customer.phone === s.user?.phone && ['pending', 'accepted'].includes(c.status)))
   const r = shop.rates
   const [dir, setDir] = useState(false)
   return (
@@ -334,6 +392,17 @@ function ShopSheet({ shop, onClose, onSend }) {
         <p className="small muted" style={{ margin: '4px 0 10px' }}><I n="pin" s={13} /> {shop.address}</p>
         {shop.located ? <div className="mapframe sm" style={{ marginBottom: 10 }}><iframe title="Shop on map" src={mapsEmbed({ address: shop.address, ...(shop.geo || {}) })} loading="lazy" /></div> : <div style={{ marginBottom: 8 }}><Pill tone="blue">Sample shop for the demo</Pill></div>}
         <div className="stars" style={{ marginBottom: 12 }}>★ {shop.rating} <span className="muted">· {shop.ratings} ratings from completed jobs</span></div>
+        <div className="keeper">
+          <Avatar src={shop.photo || demoAvatar(shop.id)} name={shop.owner || shop.name} size={64} />
+          <div className="grow">
+            <div className="tiny muted">{t('Shopkeeper')}</div>
+            <div className="bold">{shop.owner || t('Sample shopkeeper')}</div>
+            <div className="tiny" style={{ color: 'var(--green)' }}><I n="check" s={12} /> {shop.photo ? t('Selfie taken at sign-up') : t('Sample photo (made-up shop)')}</div>
+            <div className="tiny muted">{t('Check this face when you arrive.')}</div>
+          </div>
+        </div>
+        {shop.open && <button className="btn" style={{ marginBottom: 10 }} onClick={() => onVisit(visit ? visit.id : requestVisit(shop))}><I n="dir" s={16} /> {visit ? t('See my visit') : t('Ask to visit and get directions')}</button>}
+        {!user?.photo && shop.open && !visit && <p className="tiny muted" style={{ margin: '-4px 2px 10px' }}>{t('Tip: add your photo in Profile so the shopkeeper can recognise you. It is optional.')}</p>}
         <div className="card flat">
           <h4>Price list</h4>
           <dl className="kv">
@@ -759,6 +828,56 @@ function History({ go }) {
   )
 }
 
+/* ---------------- visit (ask the shop, then walk there) ---------------- */
+function Visit({ cur, back, go }) {
+  const t = useT('customer')
+  const c = useStore((s) => (s.connections || []).find((x) => x.id === cur.id))
+  const shop = useStore((s) => s.shops.find((x) => x.id === c?.shopId))
+  if (!c || !shop) return <><AppBar onBack={back} title={t('Visit')} /><div className="body"><div className="empty">{t('This visit has ended.')}</div></div></>
+  const p = c.startDist ? Math.min(1, Math.max(0, 1 - c.dist / c.startDist)) : 0
+  const me = { x: 50 + (shop.x - 50) * p, y: 56 + (shop.y - 56) * p }
+  const arrived = c.status === 'accepted' && c.dist <= 20
+  const loc = { address: shop.address, ...(shop.geo || {}) }
+  return (
+    <>
+      <AppBar onBack={back} title={t('Visit')} />
+      <div className="body">
+        <div className="keeper big">
+          <Avatar src={shop.photo || demoAvatar(shop.id)} name={shop.owner || shop.name} size={72} />
+          <div className="grow"><div className="bold">{shop.name}</div><div className="small muted">{shop.owner || t('Sample shopkeeper')} · {shop.area}</div>
+            <div style={{ marginTop: 6 }}>{c.status === 'pending' ? <Pill tone="amber">{t('Waiting for the shop to accept')}</Pill> : c.status === 'accepted' ? <Pill tone="green">{arrived ? t('You have arrived') : t('Accepted · on your way')}</Pill> : c.status === 'busy' ? <Pill tone="red">{t('Shop is busy')}</Pill> : <Pill tone="gray">{t('Visit ended')}</Pill>}</div>
+          </div>
+        </div>
+        <div className="map route">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
+            <rect width="100" height="100" fill="#e6e9eb" />
+            <g stroke="#fff" strokeLinecap="round"><path d="M0 52 L100 48" strokeWidth="4" /><path d="M46 0 L52 100" strokeWidth="4" /><path d="M0 78 L100 70" strokeWidth="2.4" /><path d="M75 100 L70 24" strokeWidth="2.4" /><path d="M28 34 L95 36" strokeWidth="1.6" /></g>
+            {c.status === 'accepted' && <><path d={`M50 56 L${shop.x} ${shop.y}`} stroke="#536878" strokeWidth="1.6" strokeDasharray="2.5 2" fill="none" /><path d={`M50 56 L${me.x} ${me.y}`} stroke="#0A0A0A" strokeWidth="1.8" fill="none" /></>}
+          </svg>
+          <div className="me" style={{ left: me.x + '%', top: me.y + '%' }} />
+          <div className="shop-pin" style={{ left: shop.x + '%', top: shop.y + '%' }}><img src={shop.photo || demoAvatar(shop.id)} alt="" /></div>
+        </div>
+        {c.status === 'pending' && <Alert tone="blue" icon="clock">{t('We asked the shop if they are open and if you are going the right way. Directions open when they accept.')}</Alert>}
+        {c.status === 'busy' && <Alert tone="red" icon="clock">{t('The shop is busy right now. Try another shop nearby.')}</Alert>}
+        {c.status === 'accepted' && (
+          <>
+            <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="kpi"><div className="v">{fmtDist(c.dist)}</div><div className="l">{t('Still to go')}</div></div>
+              <div className="kpi"><div className="v">~{walkMins(c.dist)} min</div><div className="l">{t('Walking')}</div></div>
+            </div>
+            {shop.located
+              ? <a className="btn" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(loc.lat != null ? loc.lat + ',' + loc.lng : loc.address)}&travelmode=walking`} target="_blank" rel="noreferrer"><I n="dir" s={16} /> {t('Open turn-by-turn directions')}</a>
+              : <Alert tone="blue" icon="info">{t('This sample shop has no real address, so the route above is a demo. Shops that sign up set a real map pin.')}</Alert>}
+            <p className="tiny muted" style={{ margin: '8px 2px' }}>{t('The shopkeeper can see how far away you are until the visit ends.')} {c.photo ? t('They can also see your photo, only during this visit.') : ''}</p>
+            <button className="btn ghost" style={{ marginTop: 4 }} onClick={() => go('upload', { shopId: shop.id })}><I n="send" s={16} /> {t('Send a file to this shop')}</button>
+          </>
+        )}
+        {['pending', 'accepted'].includes(c.status) && <button className="btn ghost sm" style={{ margin: '10px auto 0', color: 'var(--red)' }} onClick={() => { endConnections((x) => x.id === c.id, 'customer'); back() }}>{t('End visit')}</button>}
+      </div>
+    </>
+  )
+}
+
 /* ---------------- profile ---------------- */
 function Profile() {
   const t = useT('customer')
@@ -795,7 +914,7 @@ function Profile() {
       <AppBar title={t('Profile')} />
       <div className="body">
         <div className="profile-hero">
-          <div className="profile-av">{initials}</div>
+          {user.photo ? <img className="profile-av" src={user.photo} alt="" /> : <div className="profile-av">{initials}</div>}
           <div className="grow">
             {editing
               ? <div className="row" style={{ gap: 6 }}><input className="input" value={nm} onChange={(e) => setNm(e.target.value)} style={{ padding: '8px 10px' }} /><button className="btn sm" style={{ width: 'auto' }} onClick={saveName}>{t('Save')}</button></div>
@@ -803,6 +922,12 @@ function Profile() {
             <div className="small" style={{ opacity: 0.8 }}>{user.phone}</div>
           </div>
           {!editing && <button className="back" title={t('Edit')} onClick={() => setEditing(true)}><I n="edit" s={16} /></button>}
+        </div>
+        <div className="card">
+          <h4><I n="user" s={16} /> {t('Your photo')} <span className="tiny muted" style={{ fontWeight: 500 }}>· {t('optional')}</span></h4>
+          <p className="tiny muted" style={{ marginBottom: 8 }}>{t('A shopkeeper sees it only after you connect for a visit or a print job, so they can recognise you. It is removed from their side once printing and payment are done.')}</p>
+          <PhotoCapture value={user.photo} seed={user.phone} t={t} onChange={(ph) => { const key = digits(user.phone); setState((s) => ({ user: { ...s.user, photo: ph }, accounts: s.accounts?.[key] ? { ...s.accounts, [key]: { ...s.accounts[key], photo: ph } } : s.accounts })) }} />
+          {user.photo && <button className="btn ghost sm" style={{ margin: '8px auto 0', color: 'var(--red)' }} onClick={() => { const key = digits(user.phone); setState((s) => ({ user: { ...s.user, photo: null }, accounts: s.accounts?.[key] ? { ...s.accounts, [key]: { ...s.accounts[key], photo: null } } : s.accounts })) }}>{t('Remove photo')}</button>}
         </div>
         <div className="kpis">
           <div className="kpi"><div className="v">{bnNum(lang, mine.length)}</div><div className="l">{t('Jobs')}</div></div>

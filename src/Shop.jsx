@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
-import { useStore, setState, getState, updateJob, now, taka, fmtTime, maskPhone, fileGone, SHOP_ID } from './store'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useStore, setState, getState, updateJob, now, taka, fmtTime, maskPhone, fileGone, SHOP_ID, endConnections } from './store'
 import { Phone, AppBar, I, Pill, Alert, Chips, Thumb, Switch, useJobWatcher, Countdown, MapPicker, mapsEmbed } from './ui'
 import { settingsText } from './ai'
 import { Login } from './Customer'
+import { PhotoCapture, Avatar, fmtDist, walkMins } from './photo'
 import { APP_NAME } from './config'
 import { useT, useLang, setLang, bnNum } from './i18n'
 
@@ -26,6 +27,17 @@ export default function Shop() {
     return null
   }, [])
   const [banner, setBanner] = useJobWatcher(mine, describe)
+  const conns = useStore((s) => s.connections || [])
+  const seenC = useRef(null)
+  useEffect(() => {
+    const mineC = conns.filter((c) => c.shopId === SHOP_ID)
+    if (seenC.current === null) { seenC.current = new Set(mineC.map((c) => c.id)); return }
+    for (const c of mineC) {
+      if (seenC.current.has(c.id)) continue
+      seenC.current.add(c.id)
+      if (c.status === 'pending') setBanner({ title: 'Visit request', text: `${c.customer.name} ${maskPhone(c.customer.phone)} is ${fmtDist(c.dist)} away and wants to come over. Are you open?`, icon: 'dir', visit: true })
+    }
+  }, [conns, setBanner])
   const needs = mine.filter((j) => ['sent', 'approved'].includes(j.status) || (j.status === 'printed' && j.paymentChoice)).length
   const t = useT('shop')
   const shopUser = useStore((s) => s.shopUser)
@@ -35,7 +47,7 @@ export default function Shop() {
   const openJob = open && mine.find((j) => j.id === open)
   const focus = openJob?.status === 'approved' // print view: only this file on screen
   return (
-    <Phone shop banner={focus ? null : banner} onBanner={() => { if (banner?.jobId) { setTab('queue'); setOpen(banner.jobId) } setBanner(null) }}>
+    <Phone shop banner={focus ? null : banner} onBanner={() => { if (banner?.jobId) { setTab('queue'); setOpen(banner.jobId) } else if (banner?.visit) { setTab('queue'); setOpen(null) } setBanner(null) }}>
       {open ? <JobDetail id={open} onBack={() => setOpen(null)} /> : tab === 'queue' ? <Queue onOpen={setOpen} /> : tab === 'ledger' ? <Ledger /> : tab === 'profile' ? <ShopProfile /> : <Settings />}
       {!focus && <div className="nav">
         {nav.map(([k, ic, l]) => (
@@ -81,6 +93,7 @@ function Queue({ onOpen }) {
     <>
       <ShopHeader title="Today's queue" />
       <div className="body" style={{ paddingTop: 12 }}>
+        <Visits />
         {action.length > 0 && <div className="section-t" style={{ marginTop: 0 }}>{t('Needs you')} · {action.length}</div>}
         {action.map(Row)}
         {waiting.length > 0 && <div className="section-t">{t('Waiting for customer')}</div>}
@@ -89,6 +102,38 @@ function Queue({ onOpen }) {
         {done.map(Row)}
         {!today.length && <div className="empty">{t('No jobs yet today.')}</div>}
       </div>
+    </>
+  )
+}
+
+function Visits() {
+  const t = useT('shop')
+  const list = useStore((s) => (s.connections || []).filter((c) => c.shopId === SHOP_ID && ['pending', 'accepted'].includes(c.status)))
+  if (!list.length) return null
+  const set = (id, patch) => setState((s) => ({ connections: s.connections.map((c) => (c.id === id ? { ...c, ...patch } : c)) }))
+  return (
+    <>
+      <div className="section-t" style={{ marginTop: 0 }}>{t('Customers coming over')} · {list.length}</div>
+      {list.map((c) => {
+        const p = c.startDist ? Math.min(1, 1 - c.dist / c.startDist) : 0
+        const showPhoto = c.status === 'accepted' && c.photo
+        return (
+          <div key={c.id} className="card visit-req">
+            <div className="row">
+              <Avatar src={showPhoto ? c.photo : null} name={c.customer.name} size={50} />
+              <div className="grow">
+                <div className="bold">{c.customer.name} <span className="muted">{maskPhone(c.customer.phone)}</span></div>
+                <div className="small">{c.status === 'pending' ? `${fmtDist(c.dist)} ${t('away')} · ${t('asks if you are open')}` : c.dist <= 20 ? t('Arrived at your shop') : `${fmtDist(c.dist)} ${t('away')} · ~${walkMins(c.dist)} min`}</div>
+                {c.status === 'accepted' && !c.photo && <div className="tiny muted">{t('No photo added by this customer')}</div>}
+              </div>
+            </div>
+            {c.status === 'accepted' && <div className="dist-bar"><span style={{ width: Math.round(p * 100) + '%' }} /></div>}
+            {c.status === 'pending'
+              ? <div className="btns" style={{ marginTop: 10 }}><button className="btn ghost sm" onClick={() => set(c.id, { status: 'busy', photo: null, endedAt: now() })}>{t('Busy now')}</button><button className="btn shop sm" onClick={() => set(c.id, { status: 'accepted', acceptedAt: now() })}><I n="check" s={15} /> {t('Yes, come over')}</button></div>
+              : <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => endConnections((x) => x.id === c.id, 'shop')}>{t('End visit')}</button>}
+          </div>
+        )
+      })}
     </>
   )
 }
@@ -103,7 +148,9 @@ function JobDetail({ id, onBack }) {
   const [printing, setPrinting] = useState(false)
   const [picked, setMethod] = useState(null)
   const t = useT('shop')
+  const conn = useStore((s) => (s.connections || []).find((c) => c.shopId === SHOP_ID && c.customer.phone === job?.customer.phone && c.status === 'accepted'))
   if (!job) return null
+  const custPhoto = conn?.photo && !['paid', 'cancelled'].includes(job.status) ? conn.photo : null
   const method = picked || job.paymentChoice || null
   const gone = fileGone(job)
   const print = () => {
@@ -121,7 +168,7 @@ function JobDetail({ id, onBack }) {
         <div className="shop-head"><small>Job #{job.code}</small><h2 style={{ fontSize: 19 }}>{job.customer.name} {maskPhone(job.customer.phone)}</h2></div>
       </AppBar>
       <div className="body" style={{ paddingTop: 12 }}>
-        <div style={{ marginBottom: 10 }}><ShopPill s={job.status} /></div>
+        <div className="between" style={{ marginBottom: 10 }}><ShopPill s={job.status} />{custPhoto && <span className="row tiny muted" style={{ gap: 6 }}><Avatar src={custPhoto} name={job.customer.name} size={34} />{t('Connected customer')}</span>}</div>
         <div className="card">
           <div className="row top">
             <Thumb src={job.file.thumb} gone={gone} />
@@ -177,7 +224,7 @@ function JobDetail({ id, onBack }) {
             {job.paymentChoice === 'cash' && <Alert tone="blue" icon="info">Customer will pay cash at the counter.</Alert>}
             {!job.paymentChoice && <p className="small muted" style={{ marginBottom: 8 }}>The customer hasn't picked a payment method yet. You can still take cash.</p>}
             <Chips value={method} onChange={setMethod} options={[['cash', 'Cash'], ['bkash', 'bKash']]} />
-            <button className="btn shop" style={{ marginTop: 10 }} disabled={!method} onClick={() => updateJob(job.id, { status: 'paid', paidAt: now(), payment: method }, `Payment confirmed (${method === 'bkash' ? 'bKash' : 'cash'}) and saved to ledger`)}>{t('Confirm payment')}</button>
+            <button className="btn shop" style={{ marginTop: 10 }} disabled={!method} onClick={() => { updateJob(job.id, { status: 'paid', paidAt: now(), payment: method }, `Payment confirmed (${method === 'bkash' ? 'bKash' : 'cash'}) and saved to ledger`); endConnections((c) => c.shopId === SHOP_ID && c.customer.phone === job.customer.phone, 'paid') }}>{t('Confirm payment')}</button>
           </div>
         )}
         {job.status === 'paid' && (
@@ -334,7 +381,7 @@ function ShopProfile() {
       <ShopHeader title="Shop profile" />
       <div className="body" style={{ paddingTop: 12 }}>
         <div className="profile-hero shop">
-          <div className="profile-av">{shop.name.split(' ').map((w) => w[0]).filter((c) => /[A-Z]/.test(c)).slice(0, 2).join('')}</div>
+          {shop.photo ? <img className="profile-av" src={shop.photo} alt="" /> : <div className="profile-av">{shop.name.split(' ').map((w) => w[0]).filter((c) => /[A-Z]/.test(c)).slice(0, 2).join('')}</div>}
           <div className="grow"><div className="profile-name">{shop.name}</div><div className="small" style={{ opacity: 0.8 }}>{shop.area} · ★ {shop.rating} ({shop.ratings})</div></div>
         </div>
         <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}>
@@ -344,6 +391,11 @@ function ShopProfile() {
         <div className="card">
           <h4><I n="globe" s={16} /> {t('App language')}</h4>
           <Chips value={lang} onChange={(v) => setLang('shop', v)} options={[['en', 'English'], ['bn', 'বাংলা']]} />
+        </div>
+        <div className="card">
+          <h4><I n="user" s={16} /> {t('Your selfie')}</h4>
+          <p className="tiny muted" style={{ marginBottom: 8 }}>{t('Required. Customers see this photo so they know they are at the right shop.')}</p>
+          <PhotoCapture value={shop.photo} seed={shop.phone} required t={t} onChange={(ph) => upd({ photo: ph, photoAt: now() })} />
         </div>
         <div className="card">
           <h4><I n="user" s={16} /> {t('Owner')}</h4>

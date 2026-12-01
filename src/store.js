@@ -51,6 +51,7 @@ function seed() {
     ledgerDay: new Date(now).toDateString(),
     clockOffset: 0,
     sms: null,
+    connections: [],
     nextJob: 94,
   }
 }
@@ -113,4 +114,11 @@ export const STATUS = {
   printed: { label: 'Printed, ready to pay', tone: 'green' },
   paid: { label: 'Done', tone: 'gray' },
   cancelled: { label: 'Cancelled', tone: 'gray' },
+}
+
+/* visit connections: customer asks a shop "are you open, am I going the right way?" */
+export function endConnections(match, reason = 'done') {
+  setState((s) => ({
+    connections: (s.connections || []).map((c) => (match(c) && ['pending', 'accepted'].includes(c.status) ? { ...c, status: 'ended', endReason: reason, endedAt: now(), photo: null } : c)),
+  }))
 }

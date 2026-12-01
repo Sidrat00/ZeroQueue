@@ -21,6 +21,9 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 **Customer app**
 - Sign up with your phone number: an SMS code checks the number, then you choose a 4-digit PIN to log in with
 - Shop owners also sign up and log in with their shop phone number, an SMS code and a 4-digit PIN. At sign-up they enter the shop address (or use their phone's exact location) and confirm it on a Google Map. The pin stays saved until they change it in Profile, and customers get Directions to it
+- Shopkeeper selfie is required at sign-up (camera or upload). Customers see it on the shop card so they can recognise the shopkeeper and confirm the right shop, and it gives a record for safety. Customers can add their own photo in Profile (optional)
+- Visit requests: a customer asks a nearby shop "are you open, am I going the right way?". The shopkeeper accepts or says busy. Once accepted, the customer gets directions and the shopkeeper sees how far away the customer is (simulated walking in the demo; a real build would use live GPS)
+- The customer's photo is shown to a shopkeeper only during an accepted visit, and is wiped from the shop's side when the job is paid or the visit ends. Photos in this demo stay in the browser's local storage
 - Profile pages for the customer (name, PIN change, stats, sign out) and the shopkeeper (owner, hours, weekly totals)
 - English / বাংলা switch in each profile (main screens are translated; deeper screens are still English in the prototype)
 - History sorted by the most recently shared file, grouped by day
