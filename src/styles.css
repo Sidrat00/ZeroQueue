@@ -337,3 +337,33 @@ body{background:radial-gradient(900px 520px at 85% -10%,rgba(242,196,205,.28) 0,
 .screen,.sheet,.card,.list-item,.kpi,.receipt,.input{color:var(--sap)}
 .hero,.hero *{color:var(--peach)}
 .shopapp .card[style]{color:var(--peach)}
+
+/* ===== Brand: Garnet #51000E · Light Blue #BDE0FF (overrides sapphire/peach) ===== */
+:root{
+  --sap:#51000E; --sap-2:#6e0a1d; --peach:#BDE0FF; --peach-2:#d9edff; --peach-3:#f0f7ff;
+  --ink-2:#5a1a26; --muted:#6f5a63; --line:#cfe2f5;
+  --serif:'Unbounded',Inter,sans-serif;
+}
+body{background:radial-gradient(900px 520px at 85% -10%,rgba(189,224,255,.22) 0,transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(189,224,255,.12) 0,transparent 60%),var(--sap)}
+.tagline,.shop-head small{font-family:Inter,sans-serif;font-style:normal}
+.tagline{font-size:14px}
+.shop-head small{font-size:12px;letter-spacing:.02em}
+.appbar h2,.hero h3,.sheet h3,.card h4,.price-big,.kpi .v,.guide h3,.col-label,.qline.total,.match b,.cv-paper h1{font-weight:500;letter-spacing:-.02em}
+.appbar h2{font-size:21px}
+.hero h3{font-size:23px;line-height:1.15}
+.card h4{font-size:15px}
+.sheet h3{font-size:18px}
+.price-big{font-size:30px}
+.kpi .v{font-size:18px}
+.guide h3{font-size:20px}
+.col-label{font-size:13px}
+.qline.total{font-size:16px}
+.match b{font-size:14px}
+.avatar{font-size:15px;font-weight:500}
+.cv-paper h1{font-size:19px}
+.phone{background:#1a0006;box-shadow:0 40px 80px -30px rgba(0,0,0,.7),0 0 0 1.5px rgba(189,224,255,.35),inset 0 0 0 2px #3a0b14}
+.statusbar .notch{background:#1a0006}
+.me{background:#e0607a}
+.appbar h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.price-big,.kpi .v,.qline.total{font-family:Inter,sans-serif;font-weight:800;letter-spacing:-.02em}
+.shopapp .pill.blue{background:#fff}

@@ -76,7 +76,7 @@ SMS codes, bKash, the map, the printer connection and the backend are **simulate
 ### Open-source libraries
 - [React](https://react.dev) (MIT) and [Vite](https://vite.dev) (MIT)
 - [pdf.js / pdfjs-dist](https://github.com/mozilla/pdf.js) (Apache 2.0)
-- Fonts: [Unbounded](https://fonts.google.com/specimen/Unbounded) (wordmark) and [DM Serif Display](https://fonts.google.com/specimen/DM+Serif+Display) (headings) via Fontsource, [Inter](https://rsms.me/inter/) and [Hind Siliguri](https://fonts.google.com/specimen/Hind+Siliguri) via Google Fonts (SIL Open Font License)
+- Fonts: [Unbounded](https://fonts.google.com/specimen/Unbounded) (wordmark and headings) via Fontsource, [Inter](https://rsms.me/inter/) and [Hind Siliguri](https://fonts.google.com/specimen/Hind+Siliguri) via Google Fonts (SIL Open Font License)
 - Sample PDFs generated with [ReportLab](https://www.reportlab.com/) (`scripts/make_samples.py`)
 
 ## Run it locally
