@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS, SHOP_ID, endConnections } from './store'
 import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink, LogoMark } from './ui'
-import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText, pagesToPrint, renderPdfPage } from './ai'
+import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText, pagesToPrint, renderPdfPage } from './analyse'
 import { putBlob, getBlob } from './filestore'
 import { NoDataHelp } from './guestwifi'
 import { cleanScan, makePdf, SAMPLE_SCANS, SAMPLE_BOARDS, KINDS } from './scan'
@@ -436,7 +436,7 @@ function Analysing({ steps }) {
   return (
     <div className="card" style={{ textAlign: 'center', paddingTop: 22 }}>
       <div className="spin" />
-      <div className="bold" style={{ marginBottom: 10 }}><span className="ai-tag"><I n="spark" s={12} /> AI CHECK</span></div>
+      <div className="bold" style={{ marginBottom: 10 }}><span className="ai-tag"><I n="spark" s={12} /> SMART CHECK · RULE-BASED</span></div>
       <div className="checks" style={{ textAlign: 'left' }}>
         {steps.map((s, i) => <div key={i}><span style={{ color: i < steps.length - 1 ? 'var(--green)' : 'var(--muted)' }}><I n={i < steps.length - 1 ? 'check' : 'clock'} s={15} /></span>{s}</div>)}
       </div>
@@ -550,7 +550,7 @@ function Configure({ back, reset, cur, user }) {
           <div className="row top">
             <Thumb src={file.thumb} />
             <div className="grow">
-              <span className="ai-tag"><I n="spark" s={11} /> AI NAMED</span>
+              <span className="ai-tag"><I n="spark" s={11} /> AUTO-NAMED</span>
               <div className="bold" style={{ marginTop: 4 }}>{file.aiName}</div>
               <div className="tiny muted ell">was “{file.name}” · {file.category}</div>
               <div className="small" style={{ marginTop: 6 }}>{file.type} · <b>{file.pages}</b> page{file.pages > 1 ? 's' : ''}{file.estimated ? ' (estimate)' : ''} · <b>{file.colorPages.length}</b> with colour</div>
@@ -794,7 +794,7 @@ function Files({ go }) {
     <>
       <AppBar title="My files" />
       <div className="body">
-        <div className="alert green"><I n="lock" s={16} /><div>Your personal folder. Files are sorted and named by AI and only you can see them.</div></div>
+        <div className="alert green"><I n="lock" s={16} /><div>Your personal folder. Files are sorted and named automatically and only you can see them.</div></div>
         {!files.length && <div className="empty">No files yet. Upload, scan or make a CV and it lands here, ready to print again anytime.</div>}
         {Object.entries(groups).map(([cat, list]) => (
           <div key={cat}>
@@ -955,7 +955,7 @@ function PhotoFix({ file, on, setOn, paper }) {
   const [show, setShow] = useState('compare')
   return (
     <div className="card photofix">
-      <div className="between"><h4 style={{ margin: 0 }}><I n="spark" s={16} /> Print preview</h4><span className="ai-tag"><I n="spark" s={11} /> AI PRINT MATCH</span></div>
+      <div className="between"><h4 style={{ margin: 0 }}><I n="spark" s={16} /> Print preview</h4><span className="ai-tag"><I n="spark" s={11} /> PRINT MATCH</span></div>
       <p className="tiny muted" style={{ margin: '4px 0 10px' }}>Printers make photos duller and softer than on your screen. The fix adjusts the file so the printed photo looks like your original.</p>
       {busy && !views && <div className="pf-busy"><span className="spin" /> Matching the print to your photo…</div>}
       {views && (
@@ -1272,7 +1272,7 @@ function Scan({ back, go }) {
                 <button className="chip" onClick={() => trySample('whiteboard')}>Whiteboard</button>
                 <button className="chip" onClick={() => trySample('blackboard')}>Blackboard</button>
               </div>
-              <span className="tiny muted">The exam pages are real photos (student ID blurred). The slide and board photos were made for this demo.</span>
+              <span className="tiny muted">The exam pages are real photos taken by the team (student ID and grade blurred). The slide, whiteboard and blackboard photos are AI-generated samples, labelled on each image.</span>
             </div>
           </>
         )}
@@ -1360,7 +1360,7 @@ function CVMaker({ back, go }) {
   }
   return (
     <>
-      <AppBar title="AI CV maker" onBack={back} />
+      <AppBar title="CV maker" onBack={back} />
       <div className="body">
         {!cv && !busy && (
           <>
@@ -1368,7 +1368,7 @@ function CVMaker({ back, go }) {
               <Chips value={lang} onChange={(l) => { setLang(l); setA({}) }} options={[['en', 'English'], ['bn', 'বাংলা']]} />
               <button className="btn ghost sm" onClick={() => setA(CV_SAMPLE[lang])}>Fill sample</button>
             </div>
-            <p className="small muted" style={{ marginBottom: 12 }}>{lang === 'bn' ? 'সহজ কিছু প্রশ্নের উত্তর দিন, AI আপনার জন্য সুন্দর একটি সিভি লিখে দেবে।' : 'Answer a few simple questions and AI writes a polished, print-ready CV.'}</p>
+            <p className="small muted" style={{ marginBottom: 12 }}>{lang === 'bn' ? 'সহজ কিছু প্রশ্নের উত্তর দিন, অ্যাপ আপনার জন্য সুন্দর একটি সিভি লিখে দেবে।' : 'Answer a few simple questions and the app lays out a polished, print-ready CV.'}</p>
             <div className={lang === 'bn' ? 'bn' : ''}>
               {qs.map(([k, l]) => (
                 <label key={k} className="field"><span>{l}</span>

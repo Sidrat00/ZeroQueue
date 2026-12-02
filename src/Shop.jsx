@@ -2,7 +2,7 @@ import { guestWifi, WifiQr } from './guestwifi'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, taka, fmtTime, maskPhone, fileGone, SHOP_ID, endConnections } from './store'
 import { Phone, AppBar, I, Pill, Alert, Chips, Thumb, Switch, useJobWatcher, Countdown, MapPicker, mapsEmbed } from './ui'
-import { settingsText } from './ai'
+import { settingsText } from './analyse'
 import { Login } from './Customer'
 import { PhotoCapture, Avatar, fmtDist, walkMins } from './photo'
 import { APP_NAME } from './config'
@@ -185,7 +185,7 @@ function JobDetail({ id, onBack }) {
             <div className="qline total"><span>Total · {job.quote.sheets} sheets</span><span>{taka(job.price)}</span></div>
           </>}
         </div>
-        {job.file.warnings?.length > 0 && !['paid', 'cancelled'].includes(job.status) && <Alert tone="amber" icon="spark">AI check: {job.file.warnings.join(' ')}</Alert>}
+        {job.file.warnings?.length > 0 && !['paid', 'cancelled'].includes(job.status) && <Alert tone="amber" icon="spark">Check: {job.file.warnings.join(' ')}</Alert>}
 
         {job.status === 'sent' && !undo && (
           <>

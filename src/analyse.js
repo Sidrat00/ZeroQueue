@@ -1,6 +1,6 @@
-// Client-side "AI" checks. Page counting, colour detection, blank-page and
-// edge checks are real pixel analysis done in the browser with pdf.js.
-// Naming and settings suggestions are rule-based stand-ins for an LLM call.
+// File checks that run in the browser. Page counting, colour detection, blank-page and
+// edge checks are classic pixel analysis of each page rendered with pdf.js (no AI model).
+// Naming and settings suggestions are simple rules; a later build may use an AI model.
 let pdfjsP = null
 function loadPdfjs() {
   pdfjsP ||= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(([m, w]) => {

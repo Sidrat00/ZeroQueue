@@ -16,7 +16,7 @@ function Guide() {
   const mine = s.jobs.filter((j) => j.mine && !j.id.startsWith('h-'))
   const steps = [
     [!!s.user, <><b>Tap the printer</b>, then sign up with a phone number, SMS code and PIN.</>],
-    [s.files.some((f) => f.kind === 'scan') || s.files.some((f) => f.kind === 'upload'), <><b>Scan or upload</b> a file. AI cleans, checks and names it.</>],
+    [s.files.some((f) => f.kind === 'scan') || s.files.some((f) => f.kind === 'upload'), <><b>Scan or upload</b> a file. The app cleans, checks and names it.</>],
     [mine.length > 0, <><b>Pick settings</b>, see the exact price, and send it to the shop.</>],
     [mine.some((j) => ['approved', 'printed', 'paid'].includes(j.status)), <><b>Two-sided confirm.</b> Shop sends a summary, customer taps OK.</>],
     [mine.some((j) => ['printed', 'paid'].includes(j.status)), <><b>Print</b> from the shop's phone over its Wi-Fi. No PC.</>],
@@ -35,7 +35,7 @@ function Guide() {
       {next >= 0 && !all && <div className="step next"><span className="n">{next + 1}</span><span>{steps[next][1]}</span></div>}
       {all && steps.map(([done, t], i) => <div key={i} className={'step' + (done ? ' done' : '')}><span className="n">{done ? '✓' : i + 1}</span><span>{t}</span></div>)}
       <button className="g-more" onClick={() => setAll(!all)}>{all ? 'Show less' : 'See all steps'}</button>
-      {all && <div className="facts">Prototype with a mock backend: data stays in this browser. Page counts, colour detection, blank-page checks and scan cleanup run for real on your device.</div>}
+      {all && <div className="facts">Front-end prototype: no server, data stays in this browser. Page counts, colour detection, blank-page checks and scan cleanup run for real on your device.</div>}
     </aside>
   )
 }

@@ -2,7 +2,7 @@
 
 **Send from home. Print next door. No queue.**
 
-ZeroQueue connects customers with neighbourhood print and photocopy shops in Bangladesh. Customers send a file from their phone, AI checks and prices the job, both sides confirm, and the shop prints straight from its phone. There's no WhatsApp, no Gmail, no queue, and no PC needed. Files are deleted from the shop 24 hours after printing.
+ZeroQueue connects customers with neighbourhood print and photocopy shops in Bangladesh. Customers send a file from their phone, the app checks and prices the job, both sides confirm, and the shop prints straight from its phone. There's no WhatsApp, no Gmail, no queue, and no PC needed. Files are deleted from the shop 24 hours after printing.
 
 > Prototype for the **AETHERMIND 2026 National Innovation Challenge (BUCC)** · Track: Industry and Enterprise Automation · UN SDG target **8.3** (also 8.2)
 
@@ -35,7 +35,7 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 - No mobile data? Customers can join the shop's Wi-Fi in the shop (ideally a guest network). The shop sets the Wi-Fi name and password once and shows a Wi-Fi QR code at the counter; the customer sees the same details on the shop's page and then sends files as usual. The network details in the demo are made up
 - Page-by-page preview before sending: every page as it will print (B/W shown in grey, skipped pages dimmed), with blank or near-edge pages flagged
 - Photobooth: original strip, grid, instant and film templates drawn in the app, frame colours and patterns, filters, caption and date, booth camera with countdown, and "add your own frame" for a PNG overlay. Prints two strips on one 4×6 sheet
-- Scan to PDF: take a picture or upload photos of paper pages. The app finds the page edges, flattens the angle (perspective warp), removes shadows and folds, straightens text lines bent by folds and curl (it lines up the text in narrow vertical strips and flattens the waves), redraws ink edges at 200 DPI so letters are crisp, whitens the paper and keeps pen colour (or black & white). A full-size preview of every finished page is shown before printing. It then builds a clean multi-page A4 PDF to print, save or download. This is classic image processing that runs in your browser (edge detection, perspective correction, background normalisation, text-line dewarping). It does not retype the text, so it never changes a word, **not a trained AI model**. The two sample exam pages were photographed by the team; the student ID is blurred. It also scans **class slides** (finds the bright screen, removes projector glare and screen lines, keeps colours, landscape PDF), **whiteboards** (removes reflections, makes the marker bold) and **blackboards** (turns chalk into dark ink on white to save toner). It guesses which one you photographed, and you can change it per page. The slide, whiteboard and blackboard sample photos were generated for the demo, not taken in a real classroom.
+- Scan to PDF: take a picture or upload photos of paper pages. The app finds the page edges, flattens the angle (perspective warp), removes shadows and folds, straightens text lines bent by folds and curl (it lines up the text in narrow vertical strips and flattens the waves), redraws ink edges at 200 DPI so letters are crisp, whitens the paper and keeps pen colour (or black & white). A full-size preview of every finished page is shown before printing. It then builds a clean multi-page A4 PDF to print, save or download. This is classic image processing that runs in your browser (edge detection, perspective correction, background normalisation, text-line dewarping). It does not retype the text, so it never changes a word, **not a trained AI model**. The two sample exam pages were photographed by the team; the student ID and the grade are blurred. It also scans **class slides** (finds the bright screen, removes projector glare and screen lines, keeps colours, landscape PDF), **whiteboards** (removes reflections, makes the marker bold) and **blackboards** (turns chalk into dark ink on white to save toner). It guesses which one you photographed, and you can change it per page. The slide, whiteboard and blackboard sample photos are **AI-generated** for the demo (not taken in a real classroom) and carry an "AI-generated sample image" label on the picture and in the app.
 - Profile pages for the customer (name, PIN change, stats, sign out) and the shopkeeper (owner, hours, weekly totals)
 - English / বাংলা switch in each profile (main screens are translated; deeper screens are still English in the prototype)
 - History sorted by the most recently shared file, grouped by day
@@ -43,17 +43,17 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 - Forgot your PIN? Get a one-time SMS code, then set a new PIN (SMS is simulated: a new random code is shown on screen each time)
 - Opening animation: tap the printer, the ZeroQueue page prints out and drops, then sign-in slides up
 - Upload a PDF, Word, PowerPoint or image file, or try a bundled sample
-- **AI check** that counts pages exactly, finds the pages that really have colour, flags blank pages and content near the edge, and warns about low resolution
-- **AI naming** that turns `scan_0042.pdf` into “Certificate of Achievement” and sorts it into a folder
-- Settings for B/W or colour, single or double-sided, copies, page range, paper size and quality (certificate, photo, passport, stamp), with AI suggestions
+- **Smart check (rule-based)** that counts pages exactly, finds the pages that really have colour, flags blank pages and content near the edge, and warns about low resolution
+- **Auto-naming (rule-based)** that turns `scan_0042.pdf` into “Certificate of Achievement” and sorts it into a folder
+- Settings for B/W or colour, single or double-sided, copies, page range, paper size and quality (certificate, photo, passport, stamp), with rule-based suggestions
 - **Exact price**, calculated from the shop's own rates, before sending
 - First-contact check with a new shop (name and number must match)
 - Approve the shop's summary, or edit and resend if the shop pressed Undo
 - Pay by cash, or by bKash (shows the shop's number and the amount)
 - Receipt, history across all shops, rating (only after a completed job), delete the file early, print again
-- **AI scan cleanup** that finds the page in a crooked phone photo, straightens it, crops it and whitens the background
-- **AI CV maker** in English or **বাংলা**
-- Map of nearby open shops, low-rating warnings, and blocking. The shops, addresses and map are **made up for the demo**. They are not real businesses, and Directions is simulated.
+- **Scan cleanup (classic image processing)** that finds the page in a crooked phone photo, straightens it, crops it and whitens the background
+- **CV maker (template-based)** in English or **বাংলা**
+- Map of nearby open shops, low-rating warnings, and blocking. The shops and addresses are **made up for the demo**. They are not real businesses, and the shop map and Directions in the shop list are simulated.
 
 **Shop app** (runs on the shopkeeper's Android phone)
 - On duty / off duty switch (controls whether the shop shows as open on the map)
@@ -78,28 +78,37 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 The competition asks teams to disclose all AI tools and APIs used. Here is everything.
 
 ### AI used to build this project
-- **Claude (Anthropic), via Claude Code.** The model was Claude Opus 5.5. Claude wrote most of the code in this repository (React components, the scan cleanup and file analysis algorithms, styles, sample PDFs, the deploy workflow) and this README, working from the team's own product idea and spec. The team directed the work, reviewed it, and is responsible for it.
+- **Claude (Anthropic), via Claude Code.** The model was Claude Opus 5.5. Claude wrote most of the code in this repository (React components, the scan cleanup and file analysis algorithms, styles, sample PDFs, the AI-generated slide, whiteboard and blackboard sample photos, the deploy workflow) and this README, working from the team's own product idea and spec. The team directed the work, reviewed it, and is responsible for it.
 
 ### AI features inside the app
-**This prototype calls no external AI APIs and sends no data to any server.** Everything runs in the browser:
+**This is a front-end-only prototype for Round 1.** It has no backend, no database server, no API integrations and no AI or machine-learning model. It calls no AI APIs, and your files never leave the browser. Features marked "AI" in the product plan are shown here with rule-based or classic image-processing stand-ins:
 
 | Feature | How it works in this prototype | Plan for production |
 |---|---|---|
 | Page count, colour pages, blank pages, edge check | **Real.** Each PDF page is rendered with [pdf.js](https://mozilla.github.io/pdf.js/) and its pixels are analysed on the device. | Same, on the server for office files |
 | Price quote | **Real and exact.** Counted pages × the shop's own rates. No AI guessing. | Same |
-| Scan cleanup | **Real.** Our own canvas algorithm finds the paper (Otsu threshold), searches for the minimum-area rectangle to get the skew angle, rotates, crops and normalises the background. | Add perspective correction |
+| Scan cleanup | **Classic image processing, no AI model.** Our own canvas code finds the page edges, corrects the perspective, removes shadows and folds, straightens curved text lines and whitens the paper. | Same, plus an AI model for hard photos |
 | File naming and folders | **Rule-based stand-in.** It reads the PDF title or first-page text and matches keywords. | LLM API (provider to be chosen) |
 | Settings suggestions | **Rule-based stand-in** | LLM API |
 | CV maker (English / বাংলা) | **Template-based stand-in** that polishes the answers into a fixed layout | LLM API |
 | Office file page count | **Estimate** from file size, clearly labelled in the app | Server-side conversion to PDF, then exact count |
 
-SMS codes, bKash (including the bKash balance shown before paying, which is a demo number you can switch between enough and low), the map, the printer connection and the backend are **simulated** in the prototype. Data is stored in your browser's `localStorage` (PINs are kept only as a hash, never as plain digits; a real build would check them on the server) and synced between tabs with `BroadcastChannel`, so you can open the customer and shop apps in two tabs.
+SMS codes, bKash (including the bKash balance shown before paying, which is a demo number you can switch between enough and low), the nearby-shops map, the visit walking distance, the Wi-Fi printer search and printing, and the server are **simulated** in the prototype. Data is stored in your browser's `localStorage` (files in IndexedDB) (PINs are kept only as a hash, never as plain digits; a real build would check them on the server) and synced between tabs with `BroadcastChannel`, so you can open the customer and shop apps in two tabs.
 
 ### Open-source libraries
 - [React](https://react.dev) (MIT) and [Vite](https://vite.dev) (MIT)
 - [pdf.js / pdfjs-dist](https://github.com/mozilla/pdf.js) (Apache 2.0)
 - Fonts: [Unbounded](https://fonts.google.com/specimen/Unbounded) (wordmark and headings) via Fontsource, [Inter](https://rsms.me/inter/) and [Hind Siliguri](https://fonts.google.com/specimen/Hind+Siliguri) via Google Fonts (SIL Open Font License)
-- Sample PDFs generated with [ReportLab](https://www.reportlab.com/) (`scripts/make_samples.py`)
+- [qrcode](https://github.com/soldair/node-qrcode) (MIT) for the shop Wi-Fi QR code
+- [Fontsource](https://fontsource.org) (MIT) to bundle the Unbounded font
+- Sample PDFs generated with [ReportLab](https://www.reportlab.com/) (BSD) (`scripts/make_samples.py`)
+
+### Outside services the page loads
+- **Google Fonts** for the Inter and Hind Siliguri fonts.
+- **Google Maps** (a standard map embed and a directions link, no API key) to show a shop's own address at sign-up and in Profile.
+- **GitHub Pages** hosts the site.
+
+No other outside service is contacted. The browser's camera and location are used only after you allow them, and stay on the device.
 
 ## Run it locally
 
@@ -118,10 +127,10 @@ src/
   App.jsx        page layout: two phones, demo guide, demo tools
   Customer.jsx   customer app screens
   Shop.jsx       shop app screens
-  ai.js          file analysis, warnings, suggestions, price quote
+  analyse.js     file checks, warnings, suggestions, price quote
   scan.js        scan cleanup and sample photo
   cv.js          CV writer (English / Bangla)
-  store.js       mock backend: state, persistence, sample data
+  store.js       demo data kept in the browser: state, saving, sample data
   config.js      app name and tagline
 ```
 
