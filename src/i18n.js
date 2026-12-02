@@ -2,6 +2,12 @@ import { useStore, setState } from './store'
 
 // English text is the key. Anything missing here falls back to English.
 const BN = {
+  "Print a file": "ফাইল প্রিন্ট করুন",
+  "PDF, Word or photo. See the exact price first.": "পিডিএফ, ওয়ার্ড বা ছবি। আগে সঠিক দাম দেখুন।",
+  "Photobooth": "ফটোবুথ",
+  "In progress": "চলছে",
+  "Nothing printing right now.": "এখন কিছু প্রিন্ট হচ্ছে না।",
+  "More": "আরও",
   "walk": "হাঁটা",
   "Waiting for the shop to accept": "দোকানের সম্মতির অপেক্ষা",
   "Visit accepted · directions open": "ভিজিট গৃহীত · পথ দেখানো চালু",

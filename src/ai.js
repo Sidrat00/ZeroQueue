@@ -44,6 +44,7 @@ async function analysePdf(buf, onStep) {
   const pages = doc.numPages
   const colorList = [], blankList = [], edgeList = []
   let thumb = null, text = ''
+  const pageThumbs = []
   const meta = await doc.getMetadata().catch(() => null)
   const title = meta?.info?.Title || ''
   for (let p = 1; p <= Math.min(pages, MAX_RENDER); p++) {
@@ -56,6 +57,7 @@ async function analysePdf(buf, onStep) {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height)
     await page.render({ canvasContext: ctx, viewport: vp, canvas: c }).promise
     const st = pixelStats(ctx, c.width, c.height)
+    pageThumbs.push(thumbFromCanvas(c, 170))
     if (st.colour > 0.004) colorList.push(p)
     if (st.ink < 0.0015) blankList.push(p)
     else if (st.edge > 0.002) edgeList.push(p)
@@ -65,7 +67,7 @@ async function analysePdf(buf, onStep) {
       text = tc ? tc.items.map((i) => i.str).join(' ') : ''
     }
   }
-  return { pages, colorPages: colorList, blankPages: blankList, edgePages: edgeList, thumb, text: title + ' ' + text, title, exact: pages <= MAX_RENDER }
+  return { pages, colorPages: colorList, blankPages: blankList, edgePages: edgeList, thumb, pageThumbs, text: title + ' ' + text, title, exact: pages <= MAX_RENDER }
 }
 
 function loadImage(src) {
@@ -82,7 +84,7 @@ export async function analyseImageSrc(src) {
   const st = pixelStats(ctx, c.width, c.height)
   return {
     pages: 1, colorPages: st.colour > 0.01 ? [1] : [], blankPages: st.ink < 0.0015 ? [1] : [], edgePages: [],
-    thumb: thumbFromCanvas(c), preview: thumbFromCanvas(c, 700), width: im.width, height: im.height, lowRes: Math.min(im.width, im.height) < 900, text: '',
+    thumb: thumbFromCanvas(c), preview: thumbFromCanvas(c, 700), pageThumbs: [thumbFromCanvas(c, 170)], width: im.width, height: im.height, lowRes: Math.min(im.width, im.height) < 900, text: '',
   }
 }
 

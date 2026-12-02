@@ -301,9 +301,7 @@ function Settings() {
     <>
       <ShopHeader title="Shop setup" />
       <div className="body" style={{ paddingTop: 12 }}>
-        <div className="card">
-          <div className="row"><span style={{ color: 'var(--shop)' }}><I n="printer" /></span><div className="grow"><div className="bold small">{shop.printer}</div><div className="tiny muted">No PC needed. This phone sends jobs over Wi-Fi.</div></div><Pill tone="green">Ready</Pill></div>
-        </div>
+        <WifiPrinter shop={shop} upd={upd} />
         <div className="card">
           <h4>{t('Price list')}</h4>
           <p className="tiny muted" style={{ marginBottom: 8 }}>Set once. Every quote uses these rates. Try changing one and get a new quote on the customer phone.</p>
@@ -419,5 +417,46 @@ function ShopProfile() {
         <button className="btn danger" style={{ marginTop: 6 }} onClick={() => setState({ shopUser: null })}><I n="logout" s={17} /> {t('Sign out')}</button>
       </div>
     </>
+  )
+}
+
+const FOUND = [
+  { name: 'HP LaserJet P1102w', ip: '192.168.0.23', colour: false },
+  { name: 'Canon PIXMA G3010', ip: '192.168.0.41', colour: true },
+  { name: 'Epson L3250', ip: '192.168.0.57', colour: true },
+]
+function WifiPrinter({ shop, upd }) {
+  const t = useT('shop')
+  const [scan, setScan] = useState('idle') // idle | scanning | found
+  const [test, setTest] = useState('')
+  const find = () => { setScan('scanning'); setTest(''); setTimeout(() => setScan('found'), 1800) }
+  const pick = (p) => { upd({ printer: `${p.name} (Wi-Fi)`, printerIp: p.ip, printerColour: p.colour }); setScan('idle'); setTest('') }
+  const testPage = () => { setTest('printing'); setTimeout(() => setTest('done'), 1600) }
+  return (
+    <div className="card wifi-card">
+      <h4><I n="wifi" s={16} /> {t('Wi-Fi printer')}</h4>
+      <div className="wp-now">
+        <span className="wp-ic"><I n="printer" s={22} /></span>
+        <div className="grow"><div className="bold small">{shop.printer}</div><div className="tiny muted">{shop.printerIp || '192.168.0.23'} · {t('on your shop Wi-Fi')}</div></div>
+        <Pill tone="green">{t('Connected')}</Pill>
+      </div>
+      <p className="tiny muted" style={{ margin: '8px 0 10px' }}>{t('ZeroQueue prints straight to a printer that is joined to your shop\'s Wi-Fi router. Keep this phone on the same Wi-Fi. No computer or cable needed.')}</p>
+      {scan === 'idle' && <div className="btns"><button className="btn ghost sm" onClick={find}><I n="search" s={15} /> {t('Find printers')}</button><button className="btn ghost sm" disabled={test === 'printing'} onClick={testPage}><I n="printer" s={15} /> {test === 'printing' ? t('Printing…') : t('Test page')}</button></div>}
+      {test === 'done' && <Alert tone="green">{t('Test page sent. If it came out, you are ready.')}</Alert>}
+      {scan === 'scanning' && <div className="pf-busy"><span className="spin" /> {t('Looking for printers on this Wi-Fi…')}</div>}
+      {scan === 'found' && (
+        <>
+          <div className="section-t" style={{ marginTop: 4 }}>{t('Found on your Wi-Fi')}</div>
+          {FOUND.map((p) => (
+            <button key={p.ip} className="list-item" onClick={() => pick(p)}>
+              <span className="wp-ic sm"><I n="printer" s={18} /></span>
+              <div className="grow"><div className="bold small">{p.name}</div><div className="tiny muted">{p.ip} · {p.colour ? t('colour') : 'B/W'}</div></div>
+              {shop.printerIp === p.ip ? <Pill tone="green">{t('In use')}</Pill> : <span className="tiny bold">{t('Use')}</span>}
+            </button>
+          ))}
+          <p className="tiny muted" style={{ marginTop: 4 }}>{t('Demo: these printers are examples. The real app finds printers with the standard network printing protocol (IPP / Mopria).')}</p>
+        </>
+      )}
+    </div>
   )
 }

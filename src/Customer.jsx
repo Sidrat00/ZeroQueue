@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS, SHOP_ID, endConnections } from './store'
 import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink, LogoMark } from './ui'
-import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText } from './ai'
+import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText, pagesToPrint } from './ai'
 import { cleanScan, samplePhoto } from './scan'
 import { enhancePhoto, printLook, dpiOnA4 } from './enhance'
+import { Booth } from './booth'
 import { CV_QUESTIONS, CV_SAMPLE, writeCV } from './cv'
 import { useT, useLang, setLang, bnNum } from './i18n'
 import { PhotoCapture, Avatar, demoAvatar, fmtDist, walkMins, mapDist } from './photo'
@@ -68,7 +69,7 @@ export default function Customer() {
   const openBanner = () => { if (banner?.jobId) { setTab('home'); setStack([{ s: 'home' }, { s: 'job', id: banner.jobId }]) } else if (banner?.visitId) { setTab('home'); setStack([{ s: 'home' }, { s: 'visit', id: banner.visitId }]) } setBanner(null) }
   const nav = [['home', 'home', 'Home'], ['map', 'map', 'Shops'], ['files', 'folder', 'Files'], ['history', 'receipt', 'History'], ['profile', 'user', 'Profile']]
   const props = { go, back, reset, cur, user }
-  const Screen = { home: Home, map: MapScreen, files: Files, history: History, profile: Profile, visit: Visit, job: JobView, upload: Upload, configure: Configure, scan: Scan, cv: CVMaker }[cur.s]
+  const Screen = { home: Home, map: MapScreen, files: Files, history: History, profile: Profile, visit: Visit, booth: BoothScreen, job: JobView, upload: Upload, configure: Configure, scan: Scan, cv: CVMaker }[cur.s]
   const active = mine.filter((j) => !['paid', 'cancelled'].includes(j.status)).length
   return (
     <Phone banner={banner} onBanner={openBanner}>
@@ -257,20 +258,22 @@ function Home({ go, user }) {
   const shops = useStore((s) => s.shops)
   const visits = useStore((s) => (s.connections || []).filter((c) => c.customer.phone === user.phone && ['pending', 'accepted'].includes(c.status)))
   const active = jobs.filter((j) => j.mine && !['paid', 'cancelled'].includes(j.status)).sort((a, b) => b.createdAt - a.createdAt)
-  const recent = [...new Set(jobs.filter((j) => j.mine).sort((a, b) => b.createdAt - a.createdAt).map((j) => j.shopId))].map((id) => shops.find((s) => s.id === id)).filter(Boolean)
+  const recent = [...new Set(jobs.filter((j) => j.mine).sort((a, b) => b.createdAt - a.createdAt).map((j) => j.shopId))].map((id) => shops.find((s) => s.id === id)).filter(Boolean).slice(0, 4)
   return (
     <>
-      <AppBar title={`${t('Hi')}, ${user.name}`} right={<button className="back" title={t('Profile')} onClick={() => go('profile')}><I n="user" s={18} /></button>} />
-      <div className="body">
-        <div className="hero">
-          <h3>{t('Print without the queue')}</h3>
-          <p>{t('Send a file from home, see the exact price, and pick it up on your way.')}</p>
+      <AppBar title={`${t('Hi')}, ${user.name}`} right={<button className="me-btn" title={t('Profile')} onClick={() => go('profile')}>{user.photo ? <img src={user.photo} alt="" /> : <I n="user" s={18} />}</button>} />
+      <div className="body home2">
+        <button className="print-cta" onClick={() => go('upload')}>
+          <span className="pc-ic"><I n="upload" s={26} /></span>
+          <span className="grow"><b>{t('Print a file')}</b><span>{t('PDF, Word or photo. See the exact price first.')}</span></span>
+          <I n="next" s={20} />
+        </button>
+        <div className="mini3">
+          <button onClick={() => go('scan')}><I n="scan" s={22} />{t('Scan a page')}</button>
+          <button onClick={() => go('booth')}><I n="camera" s={22} />{t('Photobooth')}</button>
+          <button onClick={() => go('cv')}><I n="cv" s={22} />{t('Make a CV')}</button>
         </div>
-        <div className="qa">
-          <button onClick={() => go('upload')}><span className="ico"><I n="upload" /></span>{t('Upload file')}</button>
-          <button onClick={() => go('scan')}><span className="ico"><I n="scan" /></span>{t('Scan a page')}</button>
-          <button onClick={() => go('cv')}><span className="ico"><I n="cv" /></span>{t('Make a CV')}</button>
-        </div>
+        {(visits.length > 0 || active.length > 0) && <div className="section-t">{t('In progress')}</div>}
         {visits.map((c) => { const sh = shops.find((x) => x.id === c.shopId); return (
           <button key={c.id} className="visit-card" onClick={() => go('visit', { id: c.id })}>
             <Avatar src={sh.photo || demoAvatar(sh.id)} name={sh.name} size={46} />
@@ -278,20 +281,20 @@ function Home({ go, user }) {
               {c.status === 'accepted' && <div className="small">{fmtDist(c.dist)} · ~{walkMins(c.dist)} min {t('walk')}</div>}</div>
             <I n="dir" s={20} />
           </button>) })}
-        {active.length > 0 && <div className="section-t">{t('Active jobs')}</div>}
         {active.map((j) => <JobRow key={j.id} j={j} shop={shops.find((s) => s.id === j.shopId)} onClick={() => go('job', { id: j.id })} />)}
-        {recent.length > 0 && <div className="section-t">{t('Your shops')}</div>}
-        {recent.map((s) => (
-          <button key={s.id} className="list-item" onClick={() => go('upload', { shopId: s.id })}>
-            <Avatar src={s.photo || demoAvatar(s.id)} name={s.name} size={44} />
-            <div className="grow"><div className="bold ell">{s.name}</div><div className="small muted">{s.area} · <span className="stars">★ {s.rating}</span></div></div>
-            {s.open ? <Pill tone="green">{t('Open')}</Pill> : <Pill tone="gray">{t('Closed')}</Pill>}
-          </button>
-        ))}
-        <div className="card flat" style={{ marginTop: 12 }}>
-          <div className="row top"><span style={{ color: 'var(--brand)' }}><I n="lock" s={18} /></span>
-            <p className="small muted">{t('Shops see you as')} <b>{user.name} {maskPhone(user.phone)}</b>. {t('Your files are removed from the shop 24 hours after printing.')}</p></div>
-        </div>
+        {!visits.length && !active.length && <p className="home-empty">{t('Nothing printing right now.')}</p>}
+        {recent.length > 0 && <>
+          <div className="section-t">{t('Your shops')}</div>
+          <div className="shop-chips">
+            {recent.map((s) => (
+              <button key={s.id} onClick={() => go('upload', { shopId: s.id })}>
+                <span className="sc-av"><Avatar src={s.photo || demoAvatar(s.id)} name={s.name} size={48} /><i className={s.open ? 'on' : ''} /></span>
+                <span className="ell">{s.name.split(' ')[0]}</span>
+              </button>
+            ))}
+            <button onClick={() => go('map')}><span className="sc-av more"><I n="map" s={20} /></span><span>{t('More')}</span></button>
+          </div>
+        </>}
       </div>
     </>
   )
@@ -554,6 +557,7 @@ function Configure({ back, reset, cur, user }) {
           <Alert key={i} tone={w.tone}>{w.text}{w.fix === 'skipBlank' && <div style={{ marginTop: 6 }}><button className="chip on" style={{ padding: '4px 10px' }} onClick={() => set('skipBlank', !st.skipBlank)}>{st.skipBlank ? 'Blank pages skipped ✓' : 'Skip blank pages'}</button></div>}</Alert>
         ))}
         {sugg.tips.length > 0 && <Alert tone="blue" icon="spark">{sugg.tips.join(' ')}</Alert>}
+        <PagePreview file={file} st={st} range={range} />
         {file.preview && <PhotoFix file={file} on={!!st.enhanced} setOn={(v) => set('enhanced', v)} paper={st.quality === 'photo' || st.quality === 'passport' || st.quality === 'stamp' ? 'photo' : 'plain'} />}
 
         <div className="card">
@@ -830,6 +834,54 @@ function History({ go }) {
   )
 }
 
+/* ---------------- page-by-page preview ---------------- */
+function PagePreview({ file, st, range }) {
+  const [open, setOpen] = useState(null)
+  const sett = range === 'all' ? { ...st, from: undefined, to: undefined } : st
+  const printing = pagesToPrint(file, sett)
+  const all = Array.from({ length: file.pages }, (_, i) => i + 1)
+  const thumbs = file.pageThumbs || (file.thumb ? [file.thumb] : [])
+  const issue = (p) => (file.blankPages || []).includes(p) ? 'Blank page' : (file.edgePages || []).includes(p) ? 'Close to the edge' : null
+  const issues = printing.filter(issue).length
+  const bw = st.color === 'bw'
+  const page = (p, big) => {
+    const src = thumbs[p - 1]
+    const out = !printing.includes(p)
+    return (
+      <div className={'pp-page' + (out ? ' out' : '') + (issue(p) && !out ? ' warn' : '') + (big ? ' big' : '')}>
+        {src ? <img src={src} alt={'Page ' + p} style={bw ? { filter: 'grayscale(1)' } : undefined} /> : <div className="pp-none">{file.estimated ? 'Preview after the shop converts it' : 'No preview'}</div>}
+        {out && <span className="pp-skip">Not printed</span>}
+        {!out && issue(p) && <span className="pp-flag"><I n="warn" s={11} /> {issue(p)}</span>}
+      </div>
+    )
+  }
+  if (!thumbs.length && !file.estimated) return null
+  return (
+    <div className="card pp">
+      <div className="between"><h4 style={{ margin: 0 }}><I n="eye" s={16} /> Check every page</h4><span className="tiny muted">{printing.length} of {file.pages} will print</span></div>
+      <p className="tiny muted" style={{ margin: '4px 0 10px' }}>This is how each page will come out{bw ? ' in black and white' : ''}. Tap a page to look closer.{issues ? ` ${issues} page${issues > 1 ? 's need' : ' needs'} a look.` : ' No problems found.'}</p>
+      <div className="pp-strip">
+        {all.slice(0, thumbs.length || 1).map((p) => (
+          <button key={p} className="pp-item" onClick={() => thumbs[p - 1] && setOpen(p)}>{page(p)}<span className="tiny">{p}</span></button>
+        ))}
+        {file.pages > thumbs.length && thumbs.length > 0 && <div className="pp-more tiny muted">+{file.pages - thumbs.length} more</div>}
+      </div>
+      {open && (
+        <div className="pp-view" onClick={() => setOpen(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="pp-view-in">
+            <div className="between" style={{ marginBottom: 8 }}><b>Page {open} of {file.pages}</b><button className="back" onClick={() => setOpen(null)} aria-label="Close"><I n="x" s={16} /></button></div>
+            {page(open, true)}
+            <div className="btns" style={{ marginTop: 10 }}>
+              <button className="btn ghost sm" disabled={open <= 1} onClick={() => setOpen(open - 1)}>Previous</button>
+              <button className="btn ghost sm" disabled={open >= thumbs.length} onClick={() => setOpen(open + 1)}>Next</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /* ---------------- photo fix + print preview ---------------- */
 function PhotoFix({ file, on, setOn, paper }) {
   const [busy, setBusy] = useState(false)
@@ -1074,6 +1126,15 @@ function Scan({ back, go }) {
 }
 
 /* ---------------- CV maker ---------------- */
+function BoothScreen({ back, go }) {
+  const onPrint = async (src, name) => {
+    const a = await analyseImageSrc(src)
+    const f = await saveAnalysed({ ...a, lowRes: false, preview: undefined, type: 'JPG', aiName: `Photobooth: ${name}`, category: 'Photos' }, 'photobooth.jpg', 'booth')
+    go('configure', { fileId: f.id })
+  }
+  return <Booth back={back} onPrint={onPrint} />
+}
+
 function CVMaker({ back, go }) {
   const [lang, setLang] = useState('en')
   const [a, setA] = useState({})

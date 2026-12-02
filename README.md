@@ -25,6 +25,9 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 - Visit requests: a customer asks a nearby shop "are you open, am I going the right way?". The shopkeeper accepts or says busy. Once accepted, the customer gets directions and the shopkeeper sees how far away the customer is (simulated walking in the demo; a real build would use live GPS)
 - The customer's photo is shown to a shopkeeper only during an accepted visit, and is wiped from the shop's side when the job is paid or the visit ends. Photos in this demo stay in the browser's local storage
 - Photo print preview: for photos, a before/after slider shows how the picture will look on paper (duller and softer than on screen), and a "print match" fix adjusts the file (upscale, light sharpen, and the inverse of the printer's dulling) so the printed photo looks like the original on screen. The customer can also view the original, and picks which version to print. In the prototype this runs in the browser with classic image processing; a real build would use an AI super-resolution model
+- Built for shops whose printer is connected to their Wi-Fi router: the shop phone finds the printer on the shop Wi-Fi, prints a test page, and sends jobs straight to it. No PC or cable
+- Page-by-page preview before sending: every page as it will print (B/W shown in grey, skipped pages dimmed), with blank or near-edge pages flagged
+- Photobooth: original strip, grid, instant and film templates drawn in the app, frame colours and patterns, filters, caption and date, booth camera with countdown, and "add your own frame" for a PNG overlay. Prints two strips on one 4×6 sheet
 - Profile pages for the customer (name, PIN change, stats, sign out) and the shopkeeper (owner, hours, weekly totals)
 - English / বাংলা switch in each profile (main screens are translated; deeper screens are still English in the prototype)
 - History sorted by the most recently shared file, grouped by day
@@ -115,12 +118,12 @@ src/
 ```
 
 ## Roadmap
-- **Before the finale (Dec 21):** real backend with SMS OTP, real printing from an Android phone to a Wi-Fi printer (IPP/Mopria), a tested Wi-Fi print box for USB printers like the LaserJet 1020 and LBP2900, LLM-powered naming and CVs, passport photo crop, and a pilot with 2–3 shops near campus.
+- **Before the finale (Dec 21):** real backend with SMS OTP, real printing from an Android phone to a Wi-Fi printer (IPP/Mopria), LLM-powered naming and CVs, passport photo crop, and a pilot with 2–3 shops near campus.
 - **Next:** AI typing from voice and handwriting, home delivery, bKash online checkout, and an AI error helper in Bangla.
-- **Later:** pre-configured print boxes for shops, and expansion to other cities.
+- **Later:** expansion to other cities, and an optional add-on for shops whose printer has no Wi-Fi.
 
 ## Business model
-Free for customers, always. Free tier for shops, then a small monthly fee for extras: a top spot on the map, sales reports and bKash online checkout. Later, a small fee per online-paid job, and selling or renting pre-set Wi-Fi print boxes.
+Free for customers, always. Free tier for shops, then a small monthly fee for extras: a top spot on the map, sales reports and bKash online checkout. Later, a small fee per online-paid job.
 
 ## License
 [MIT](LICENSE)

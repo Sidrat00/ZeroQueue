@@ -15,21 +15,27 @@ function Guide() {
   const s = useStore()
   const mine = s.jobs.filter((j) => j.mine && !j.id.startsWith('h-'))
   const steps = [
-    [!!s.user, <><b>Sign in</b> with a phone number and SMS code.</>],
+    [!!s.user, <><b>Tap the printer</b>, then sign up with a phone number, SMS code and PIN.</>],
     [s.files.some((f) => f.kind === 'scan') || s.files.some((f) => f.kind === 'upload'), <><b>Scan or upload</b> a file. AI cleans, checks and names it.</>],
     [mine.length > 0, <><b>Pick settings</b>, see the exact price, and send it to the shop.</>],
     [mine.some((j) => ['approved', 'printed', 'paid'].includes(j.status)), <><b>Two-sided confirm.</b> Shop sends a summary, customer taps OK.</>],
     [mine.some((j) => ['printed', 'paid'].includes(j.status)), <><b>Print</b> from the shop's phone. No PC.</>],
     [mine.some((j) => j.status === 'paid'), <><b>Pay</b> by cash or bKash. The ledger updates itself.</>],
     [mine.some((j) => j.status === 'paid' && fileGone(j)), <><b>Auto-delete.</b> Use “Skip 24 hours” or delete now. Only the receipt stays.</>],
-    [s.files.some((f) => f.kind === 'cv'), <><b>Make a CV</b> in English or বাংলা and print it.</>],
+    [s.files.some((f) => f.kind === 'cv' || f.kind === 'booth'), <><b>Have fun:</b> make a photobooth strip or a CV and print it.</>],
   ]
+  const [all, setAll] = useState(false)
+  const doneN = steps.filter(([d]) => d).length
+  const next = steps.findIndex(([d]) => !d)
   return (
     <aside className="guide">
-      <h3>Try the full loop</h3>
-      <p className="sub">Both phones share the same live data. Act on the customer phone, then answer on the shop phone. Notifications appear on each.</p>
-      {steps.map(([done, t], i) => <div key={i} className={'step' + (done ? ' done' : '')}><span className="n">{done ? '✓' : i + 1}</span><span>{t}</span></div>)}
-      <div className="facts">Prototype with a mock backend: data stays in this browser. Page counts, colour detection, blank-page checks and scan cleanup run for real on your device. Open the app in two tabs and they stay in sync.</div>
+      <h3>Try it</h3>
+      <div className="g-prog"><span style={{ width: (doneN / steps.length) * 100 + '%' }} /></div>
+      <p className="sub">{doneN} of {steps.length} done. Use the left phone as the customer and the right one as the shop.</p>
+      {next >= 0 && !all && <div className="step next"><span className="n">{next + 1}</span><span>{steps[next][1]}</span></div>}
+      {all && steps.map(([done, t], i) => <div key={i} className={'step' + (done ? ' done' : '')}><span className="n">{done ? '✓' : i + 1}</span><span>{t}</span></div>)}
+      <button className="g-more" onClick={() => setAll(!all)}>{all ? 'Show less' : 'See all steps'}</button>
+      {all && <div className="facts">Prototype with a mock backend: data stays in this browser. Page counts, colour detection, blank-page checks and scan cleanup run for real on your device.</div>}
     </aside>
   )
 }

@@ -14,7 +14,7 @@ function seed() {
   const now = Date.now()
   const t = (h, m) => { const d = new Date(now); d.setHours(h, m, 0, 0); return d.getTime() }
   const shops = [
-    { id: 's1', name: 'Rahman Photocopy & Computer', area: 'Merul Badda', address: 'Sample address, Merul Badda, Dhaka', phone: '01700-000101', bkash: '01700-000101', rating: 4.8, ratings: 126, open: true, x: 58, y: 44, rates: { ...baseRates }, printer: 'HP LaserJet P1102 via Wi-Fi print box' },
+    { id: 's1', name: 'Rahman Photocopy & Computer', area: 'Merul Badda', address: 'Sample address, Merul Badda, Dhaka', phone: '01700-000101', bkash: '01700-000101', rating: 4.8, ratings: 126, open: true, x: 58, y: 44, rates: { ...baseRates }, printer: 'HP LaserJet P1102w (Wi-Fi)', printerIp: '192.168.0.23' },
     { id: 's2', name: 'Campus Print Point', area: 'Aftabnagar', address: 'Sample address, Aftabnagar, Dhaka', phone: '01700-000102', bkash: '01700-000102', rating: 4.5, ratings: 88, open: true, x: 78, y: 62, rates: { ...baseRates, bw: 2.5, color: 12 } },
     { id: 's3', name: 'Nazma Stationery', area: 'Middle Badda', address: 'Sample address, Middle Badda, Dhaka', phone: '01700-000103', bkash: '01700-000103', rating: 4.6, ratings: 41, open: false, x: 30, y: 30, rates: { ...baseRates } },
     { id: 's4', name: 'Alpha Copy Centre', area: 'Rampura', address: 'Sample address, Rampura, Dhaka', phone: '01700-000104', bkash: '01700-000104', rating: 2.9, ratings: 37, open: true, x: 22, y: 70, rates: { ...baseRates, bw: 4 } },
