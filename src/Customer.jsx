@@ -4,7 +4,7 @@ import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink, LogoMark } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText, pagesToPrint, renderPdfPage } from './ai'
 import { putBlob, getBlob } from './filestore'
-import { cleanScan, makePdf, SAMPLE_SCANS } from './scan'
+import { cleanScan, makePdf, SAMPLE_SCANS, SAMPLE_BOARDS, KINDS } from './scan'
 import { enhancePhoto, printLook, dpiOnA4 } from './enhance'
 import { Booth } from './booth'
 import { CV_QUESTIONS, CV_SAMPLE, writeCV } from './cv'
@@ -1174,7 +1174,8 @@ function Scan({ back, go }) {
   const [pages, setPages] = useState([]) // { id, src, out, busy }
   const [mode, setMode] = useState('colour')
   const [steps, setSteps] = useState(null)
-  const [sample, setSample] = useState(false)
+  const [sample, setSample] = useState(false) // false | 'exam' | 'slide' | 'whiteboard' | 'blackboard'
+  const [kind, setKind] = useState('auto')
   const [view, setView] = useState({})
   const [saving, setSaving] = useState(false)
   const [pv, setPv] = useState(null) // page index in full preview
@@ -1185,36 +1186,40 @@ function Scan({ back, go }) {
   const openCam = () => { setCamMsg(''); setCam(true) }
   const camFail = useCallback(() => { setCam(false); setCamMsg('Camera not allowed, so we opened your files instead.'); camIn.current?.click() }, [])
   const camDone = (shots) => { setCam(false); if (shots.length) process(shots, false) }
-  const process = async (srcs, isSample) => {
-    if (isSample) setSample(true)
+  const process = async (srcs, isSample, k = kind) => {
+    if (isSample) setSample(isSample)
     for (const src of srcs) {
       const id = uid()
-      setPages((p) => [...p, { id, src, out: null }])
+      setPages((p) => [...p, { id, src, out: null, kind: k }])
       setSteps(['Loading photo'])
-      const out = await cleanScan(src, (st) => setSteps((x) => [...(x || []), st]), { mode })
+      const out = await cleanScan(src, (st) => setSteps((x) => [...(x || []), st]), { mode, kind: k })
       setPages((p) => p.map((x) => (x.id === id ? { ...x, out } : x)))
     }
     setSteps(null)
   }
   const read = (files) => Promise.all([...files].map((f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f) })))
   const onFiles = async (e) => { const srcs = await read(e.target.files || []); e.target.value = ''; if (srcs.length) process(srcs, false) }
-  const trySample = async () => {
-    const srcs = await Promise.all(SAMPLE_SCANS.map(async (u) => { const b = await (await fetch(base + u)).blob(); return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b) }) }))
-    process(srcs, true)
+  const fetchSrc = async (u) => { const b = await (await fetch(base + u)).blob(); return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b) }) }
+  const trySample = async (which = 'exam') => {
+    const srcs = await Promise.all((which === 'exam' ? SAMPLE_SCANS : [SAMPLE_BOARDS[which]]).map(fetchSrc))
+    process(srcs, which, 'auto')
   }
-  const redo = async (m) => {
-    setMode(m)
-    setSteps(['Re-cleaning pages'])
-    for (const pg of pages) { const out = await cleanScan(pg.src, null, { mode: m }); setPages((p) => p.map((x) => (x.id === pg.id ? { ...x, out } : x))) }
+  const rerun = async (list, m) => {
+    setSteps(['Re-cleaning'])
+    for (const pg of list) { const out = await cleanScan(pg.src, null, { mode: m, kind: pg.kind || 'auto' }); setPages((p) => p.map((x) => (x.id === pg.id ? { ...x, out } : x))) }
     setSteps(null)
   }
+  const redo = (m) => { setMode(m); rerun(pages, m) }
+  const setPageKind = (pg, k) => { const np = { ...pg, kind: k, out: null }; setPages((p) => p.map((x) => (x.id === pg.id ? np : x))); rerun([np], mode) }
   const done = pages.filter((p) => p.out)
   const toPdf = async (print) => {
     setSaving(true)
     const blob = makePdf(done.map((p) => p.out))
-    const name = sample ? 'ECO101 exam paper' : `Scanned pages, ${new Date(now()).toLocaleDateString([], { day: 'numeric', month: 'short' })}`
+    const kinds = new Set(done.map((p) => p.out.kind)), day = new Date(now()).toLocaleDateString([], { day: 'numeric', month: 'short' })
+    const name = sample === 'exam' ? 'ECO101 exam paper' : sample === 'slide' ? 'ECO101 lecture slide' : sample === 'whiteboard' ? 'Market equilibrium (whiteboard notes)' : sample === 'blackboard' ? 'Opportunity cost (blackboard notes)'
+      : kinds.size === 1 && kinds.has('slide') ? `Class slides, ${day}` : !kinds.has('page') ? `Class notes, ${day}` : `Scanned pages, ${day}`
     const a = await analyseFile(new File([blob], 'scan.pdf', { type: 'application/pdf' }))
-    const f = await saveAnalysed({ ...a, type: 'PDF', aiName: name, category: sample ? 'Study' : 'Documents' }, `${done.length} phone photo${done.length > 1 ? 's' : ''}`, 'scan')
+    const f = await saveAnalysed({ ...a, type: 'PDF', aiName: name, category: sample || !kinds.has('page') ? 'Study' : 'Documents' }, `${done.length} phone photo${done.length > 1 ? 's' : ''}`, 'scan')
     await putBlob(f.id, blob)
     setSaving(false)
     if (print === 'download') { const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = name.replace(/[^\w\- ]+/g, '') + '.pdf'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); return }
@@ -1226,12 +1231,22 @@ function Scan({ back, go }) {
       <div className="body scan2">
         {!pages.length && (
           <>
-            <p className="small muted" style={{ marginBottom: 12 }}>Take or upload photos of paper pages. Crooked, folded or shadowy is fine. You get a clean, straight PDF.</p>
+            <p className="small muted" style={{ marginBottom: 10 }}>Photograph paper pages, class slides, or the whiteboard or blackboard. Crooked, shadowy or shot from your seat is fine. You get a clean, straight PDF to print.</p>
+            <div className="kind-pick"><span className="tiny bold">What are you scanning?</span><Chips value={kind} onChange={setKind} options={KINDS} /></div>
             <div className="scan-opts">
               <button onClick={openCam}><span className="so-ic"><I n="camera" s={28} /></span><b>Take a picture</b><span>Opens the camera. Take as many pages as you like</span></button>
               <button onClick={() => upIn.current?.click()}><span className="so-ic"><I n="upload" s={28} /></span><b>Upload photos</b><span>Pick one or more from your gallery</span></button>
             </div>
-            <button className="btn ghost" style={{ marginTop: 12 }} onClick={trySample}><I n="spark" s={16} /> Try with 2 sample exam pages</button>
+            <div className="scan-samples">
+              <span className="tiny muted">Try a sample photo:</span>
+              <div className="row wrap" style={{ gap: 6 }}>
+                <button className="chip" onClick={() => trySample('exam')}>2 exam pages</button>
+                <button className="chip" onClick={() => trySample('slide')}>Class slide</button>
+                <button className="chip" onClick={() => trySample('whiteboard')}>Whiteboard</button>
+                <button className="chip" onClick={() => trySample('blackboard')}>Blackboard</button>
+              </div>
+              <span className="tiny muted">The exam pages are real photos (student ID blurred). The slide and board photos were made for this demo.</span>
+            </div>
           </>
         )}
         {cam && <ScanCam onDone={camDone} onFail={camFail} />}
@@ -1249,13 +1264,16 @@ function Scan({ back, go }) {
               <figure onClick={() => p.out && (setZoom(false), setPv(done.indexOf(p)))} style={{ cursor: p.out ? 'zoom-in' : undefined }}><img src={p.src} alt="Phone photo" /><figcaption>Phone photo</figcaption></figure>
               <figure className="clean" onClick={() => p.out && view[p.id] !== 'before' && (setZoom(false), setPv(done.indexOf(p)))} style={{ cursor: p.out ? 'zoom-in' : undefined }}>{p.out ? <img src={view[p.id] === 'before' ? p.src : p.out.src} alt="Clean page" /> : <div className="pf-busy"><span className="spin" /></div>}<figcaption>{view[p.id] === 'before' ? 'Phone photo' : <>Clean PDF page</>}</figcaption></figure>
             </div>
-            {p.out && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => { setZoom(false); setPv(done.indexOf(p)) }}><I n="eye" s={15} /> See page {i + 1} full size</button>}
+            {p.out && <div className="between" style={{ marginTop: 8, gap: 8 }}>
+              <button className="btn ghost sm" style={{ flex: 1 }} onClick={() => { setZoom(false); setPv(done.indexOf(p)) }}><I n="eye" s={15} /> Full size</button>
+              <label className="kind-sel tiny">{p.kind === 'auto' || !p.kind ? 'Found:' : 'Type:'} <select value={p.kind && p.kind !== 'auto' ? p.kind : p.out.kind} onChange={(e) => setPageKind(p, e.target.value)}>{KINDS.filter(([k]) => k !== 'auto').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            </div>}
             {p.out && !p.out.found && <p className="tiny" style={{ color: 'var(--amber)', marginTop: 6 }}>Could not find clear page edges, so the whole photo was used. Try a photo with some table showing around the page.</p>}
           </div>
         ))}
         {done.length > 0 && !steps && (
           <>
-            <Alert tone="green" icon="spark">{done.length} page{done.length > 1 ? 's' : ''} cleaned: edges found, angle flattened, shadows and folds removed, paper whitened.{sample && <> Named <b>“ECO101 exam paper”</b>.</>}</Alert>
+            <Alert tone="green" icon="spark">{done.length} page{done.length > 1 ? 's' : ''} cleaned: edges found and the angle flattened.{done.some((p) => p.out.kind === 'page') && ' Paper: shadows and folds removed, lines straightened.'}{done.some((p) => p.out.kind === 'slide') && ' Slide: glare and screen lines removed, colours kept.'}{done.some((p) => p.out.kind === 'whiteboard') && ' Whiteboard: reflections removed, writing made bold.'}{done.some((p) => p.out.kind === 'blackboard') && ' Blackboard: turned into dark writing on white to save ink.'}</Alert>
             <div className="card" style={{ padding: '10px 12px' }}>
               <div className="between"><span className="small bold">Look</span><Chips value={mode} onChange={redo} options={[['colour', 'Keep ink colour'], ['bw', 'Black & white']]} /></div>
             </div>

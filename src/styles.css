@@ -756,3 +756,9 @@ img.face.dim{filter:grayscale(1);opacity:.6}
 .sc-view video.mirror{transform:scaleX(-1)}
 .sc-note{position:absolute;left:10px;right:10px;top:10px;background:rgba(0,0,0,.62);color:#fff;font-size:11.5px;line-height:1.35;padding:7px 10px;border-radius:10px}
 .sc-switch{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:99px;padding:6px 10px;font-size:12px;display:flex;gap:5px;align-items:center}
+.kind-pick{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.kind-pick .chips{flex-wrap:wrap}
+.scan-samples{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.scan-samples .chip{border:1px solid var(--line,#d8d8d8);background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;cursor:pointer}
+.kind-sel{display:flex;align-items:center;gap:4px;color:var(--muted,#666)}
+.kind-sel select{font:inherit;font-size:12px;padding:4px 6px;border-radius:8px;border:1px solid #ccc;background:#fff}

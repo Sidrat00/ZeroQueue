@@ -118,18 +118,21 @@ function homography(src, dst) {
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-export async function cleanScan(src, onStep, { mode = 'colour' } = {}) {
+export async function cleanScan(src, onStep, { mode = 'colour', kind = 'auto' } = {}) {
   const im = await loadImage(src)
-  onStep?.('Finding the page edges'); await tick()
-  const { quad, found } = findQuad(im)
+  onStep?.(kind === 'auto' ? 'Working out what you photographed' : 'Finding the edges'); await tick()
+  let { quad, found } = findQuad(im)
+  if (kind === 'auto') kind = guessKind(im, quad, found)
+  if (kind !== 'page') ({ quad, found } = kind === 'slide' ? findScreen(im) : findRegion(im))
 
   onStep?.('Flattening the camera angle'); await tick()
   const qw = Math.max(dist(quad[0], quad[1]), dist(quad[3], quad[2])), qh = Math.max(dist(quad[0], quad[3]), dist(quad[1], quad[2]))
   let ratio = qh / qw
-  if (Math.abs(ratio - 1.414) < 0.18) ratio = 1.414 // snap to A4
-  const OW = 1240, OH = Math.round(OW * ratio)
-  // trim a thin margin so no table edge sneaks in
-  const m = Math.round(OW * 0.012)
+  if (kind === 'page' && Math.abs(ratio - 1.414) < 0.18) ratio = 1.414 // snap to A4
+  if (kind !== 'page') for (const r of [0.5625, 0.625, 0.75]) if (Math.abs(ratio - r) < 0.05) ratio = r // 16:9, 16:10, 4:3
+  const OW = kind === 'page' ? 1240 : 1754, OH = Math.round(OW * ratio)
+  // trim a thin margin so no table edge or frame sneaks in
+  const m = Math.round(OW * (kind === 'page' ? 0.012 : kind === 'slide' ? 0.006 : 0.016))
   const H = homography(quad, [[-m, -m], [OW + m, -m], [OW + m, OH + m], [-m, OH + m]])
   const sc = document.createElement('canvas'); sc.width = im.width; sc.height = im.height
   const sx = sc.getContext('2d', { willReadFrequently: true }); sx.drawImage(im, 0, 0)
@@ -149,6 +152,7 @@ export async function cleanScan(src, onStep, { mode = 'colour' } = {}) {
     }
   }
 
+  if (kind !== 'page') return finishBoard(o, OW, OH, kind, mode, found, quad, onStep)
   onStep?.('Removing shadows and folds'); await tick()
   // anything left from the table (orange wood, dark gaps) that touches the border becomes white
   const off = new Uint8Array(OW * OH)
@@ -225,7 +229,7 @@ export async function cleanScan(src, onStep, { mode = 'colour' } = {}) {
     f[q + 3] = 255
   }
   fx.putImageData(fd, 0, 0)
-  return { src: fin.toDataURL('image/jpeg', 0.9), width: FW, height: FH, found, corners: quad }
+  return { src: fin.toDataURL('image/jpeg', 0.9), width: FW, height: FH, found, corners: quad, kind: 'page' }
 }
 
 function filter1(src, w, h, r, fn, horiz) {
@@ -279,7 +283,7 @@ export function makePdf(pages) {
   obj(2, () => push(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`))
   pages.forEach((p, i) => {
     const pn = 3 + i * 3, cn = pn + 1, inum = pn + 2
-    const PW = 595.28, PH = 841.89, s = Math.min(PW / p.width, PH / p.height), w = p.width * s, h = p.height * s
+    const land = p.width > p.height, PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89, s = Math.min(PW / p.width, PH / p.height), w = p.width * s, h = p.height * s
     const content = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${((PW - w) / 2).toFixed(2)} ${((PH - h) / 2).toFixed(2)} cm /Im${i} Do Q`
     const bin = atob(p.src.split(',')[1]); const bytes = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k)
     obj(pn, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im${i} ${inum} 0 R >> >> /Contents ${cn} 0 R >>`))
@@ -294,6 +298,161 @@ export function makePdf(pages) {
 }
 
 export const SAMPLE_SCANS = ['samples/exam-page-1.jpg', 'samples/exam-page-2.jpg']
+export const SAMPLE_BOARDS = { slide: 'samples/slide-photo.jpg', whiteboard: 'samples/whiteboard-photo.jpg', blackboard: 'samples/blackboard-photo.jpg' }
+export const KINDS = [['auto', 'Auto'], ['page', 'Paper'], ['slide', 'Slide'], ['whiteboard', 'Whiteboard'], ['blackboard', 'Blackboard']]
+
+const small = (im, S0 = 420) => {
+  const S = Math.min(1, S0 / Math.max(im.width, im.height)), w = Math.round(im.width * S), h = Math.round(im.height * S)
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h)
+  return { d: x.getImageData(0, 0, w, h).data, w, h, S }
+}
+
+// Paper, projector slide, whiteboard or blackboard? Dark middle = blackboard; a wide shape is a
+// slide when the room around it is dark, a whiteboard when it is lit; otherwise a paper page.
+function guessKind(im, quad, found) {
+  const { d, w, h } = small(im, 200)
+  const lumAt = (i) => 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]
+  const mid = []
+  for (let y = Math.round(h * 0.3); y < h * 0.7; y++) for (let x = Math.round(w * 0.3); x < w * 0.7; x++) mid.push(lumAt(y * w + x))
+  mid.sort((a, b) => a - b)
+  if (mid[mid.length >> 1] < 95) return 'blackboard'
+  const qw = dist(quad[0], quad[1]), qh = dist(quad[0], quad[3])
+  const wide = found ? qw > qh * 1.12 : im.width > im.height * 1.12
+  if (!wide) return 'page'
+  const r = findRegion(im)
+  const inside = (x, y) => { // point in convex quad (scaled)
+    const q = r.quad.map(([a, b]) => [a * w / im.width, b * h / im.height])
+    let sgn = 0
+    for (let k = 0; k < 4; k++) { const [ax, ay] = q[k], [bx, by] = q[(k + 1) % 4], c = (bx - ax) * (y - ay) - (by - ay) * (x - ax); if (c !== 0) { if (sgn && Math.sign(c) !== sgn) return false; sgn = Math.sign(c) } }
+    return true
+  }
+  let t = 0, n = 0
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (!inside(x, y)) { t += lumAt(y * w + x); n++ }
+  return n && t / n < 80 ? 'slide' : 'whiteboard'
+}
+
+// A projected slide is the bright shape in a darker room: anything clearly brighter than the
+// room's edges (title bars included) belongs to the screen.
+function findScreen(im) {
+  const { d, w, h, S } = small(im)
+  const L = new Float32Array(w * h); for (let i = 0; i < w * h; i++) L[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]
+  const edge = []
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < w * 0.05 || x > w * 0.95 || y < h * 0.05 || y > h * 0.95) edge.push(L[y * w + x])
+  edge.sort((a, b) => a - b)
+  const room = edge[edge.length >> 1]
+  if (room > 120) return findRegion(im) // lit room: treat like a board
+  const t = room + 28
+  const lab = new Int32Array(w * h), q = new Int32Array(w * h); let best = 0, bestN = 0, id = 0
+  for (let i = 0; i < w * h; i++) {
+    if (L[i] <= t || lab[i]) continue
+    id++; let qh = 0, qt = 0; q[qt++] = i; lab[i] = id
+    while (qh < qt) {
+      const p = q[qh++], px = p % w, py = (p / w) | 0
+      for (const nb of [px > 0 ? p - 1 : -1, px < w - 1 ? p + 1 : -1, py > 0 ? p - w : -1, py < h - 1 ? p + w : -1]) if (nb >= 0 && !lab[nb] && L[nb] > t) { lab[nb] = id; q[qt++] = nb }
+    }
+    if (qt > bestN) { bestN = qt; best = id }
+  }
+  if (bestN < w * h * 0.1) return findRegion(im)
+  const pts = []
+  for (let y = 0; y < h; y++) {
+    let lo = -1, hi = -1
+    for (let x = 0; x < w; x++) if (lab[y * w + x] === best) { if (lo < 0) lo = x; hi = x }
+    if (lo >= 0) { pts.push([lo, y]); pts.push([hi, y]) }
+  }
+  const hull = convexHull(pts)
+  const simple = simplify(hull, 0.012 * perimeter(hull))
+  const quad = bestQuad(simple.length >= 4 ? simple : hull)
+  return { quad: quad.map(([a, b]) => [Math.max(0, Math.min(im.width, a / S)), Math.max(0, Math.min(im.height, b / S))]), found: true }
+}
+
+// The screen or board: grow a region from the middle of the photo across smooth areas (glare and
+// uneven light are smooth, the frame or the screen edge is a sharp step), then fit a 4-corner shape.
+function findRegion(im) {
+  const { d, w, h, S } = small(im)
+  const L = new Float32Array(w * h), C = new Float32Array(w * h * 3)
+  for (let i = 0; i < w * h; i++) { for (let c = 0; c < 3; c++) C[i * 3 + c] = d[i * 4 + c]; L[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2] }
+  // median colour of the middle = the board / screen background
+  const cand = []
+  for (let y = Math.round(h * 0.3); y < h * 0.7; y += 3) for (let x = Math.round(w * 0.3); x < w * 0.7; x += 3) cand.push(y * w + x)
+  const byL = [...cand].sort((a, b) => L[a] - L[b]), ref = byL[byL.length >> 1]
+  const near = (i, j, t) => Math.max(Math.abs(C[i * 3] - C[j * 3]), Math.abs(C[i * 3 + 1] - C[j * 3 + 1]), Math.abs(C[i * 3 + 2] - C[j * 3 + 2])) < t
+  const lab = new Uint8Array(w * h), q = new Int32Array(w * h); let qh = 0, qt = 0
+  for (const i of cand) if (near(i, ref, 40)) { lab[i] = 1; q[qt++] = i }
+  while (qh < qt) {
+    const p = q[qh++], px = p % w, py = (p / w) | 0
+    for (const nb of [px > 0 ? p - 1 : -1, px < w - 1 ? p + 1 : -1, py > 0 ? p - w : -1, py < h - 1 ? p + w : -1]) {
+      if (nb < 0 || lab[nb]) continue
+      if (near(p, nb, 16) && near(nb, ref, 110)) { lab[nb] = 1; q[qt++] = nb }
+    }
+  }
+  if (qt < w * h * 0.12) return { quad: [[0, 0], [im.width, 0], [im.width, im.height], [0, im.height]], found: false }
+  const pts = []
+  for (let y = 0; y < h; y++) {
+    let lo = -1, hi = -1
+    for (let x = 0; x < w; x++) if (lab[y * w + x]) { if (lo < 0) lo = x; hi = x }
+    if (lo >= 0) { pts.push([lo - 1, y]); pts.push([hi + 1, y]) }
+  }
+  const hull = convexHull(pts)
+  const simple = simplify(hull, 0.012 * perimeter(hull))
+  const quad = bestQuad(simple.length >= 4 ? simple : hull)
+  return { quad: quad.map(([a, b]) => [Math.max(0, Math.min(im.width, a / S)), Math.max(0, Math.min(im.height, b / S))]), found: true }
+}
+
+async function finishBoard(o, W, H, kind, mode, found, quad, onStep) {
+  const N = W * H, ch = [0, 1, 2].map((c) => { const a = new Float32Array(N); for (let i = 0; i < N; i++) a[i] = o[i * 4 + c]; return a })
+  const out = [new Float32Array(N), new Float32Array(N), new Float32Array(N)] // 0..1
+  const lumOf = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b
+  if (kind === 'blackboard') {
+    onStep?.('Turning chalk into dark ink on white (saves ink)'); await tick()
+    const L0 = new Float32Array(N); for (let i = 0; i < N; i++) L0[i] = lumOf(ch[0][i], ch[1][i], ch[2][i])
+    const L = boxSmooth(L0, W, H, 1) // chalk is grainy: join the dots first
+    const K = Math.round(W / 70)
+    const bg = boxSmooth(filter2(filter2(L, W, H, K, Math.min), W, H, K, Math.max), W, H, 6)
+    const bgc = ch.map((a) => boxSmooth(filter2(filter2(a, W, H, K, Math.min), W, H, K, Math.max), W, H, 6))
+    const chalk = new Float32Array(N); for (let i = 0; i < N; i++) chalk[i] = Math.max(0, L[i] - bg[i])
+    const srt = Float32Array.from(chalk).sort(), top = Math.max(25, srt[Math.floor(N * 0.995)])
+    for (let i = 0; i < N; i++) {
+      let a = Math.min(1, chalk[i] / (top * 0.55)); a = a < 0.18 ? 0 : Math.pow((a - 0.18) / 0.82, 0.8)
+      const dc = [0, 1, 2].map((c) => Math.max(0, ch[c][i] - bgc[c][i])), mx = Math.max(...dc, 1e-3)
+      const colourful = mode !== 'bw' && (mx - Math.min(...dc)) / mx > 0.32 && a > 0.2
+      for (let c = 0; c < 3; c++) { const ink = colourful ? 0.55 * dc[c] / mx : 0.08; out[c][i] = 1 - a * (1 - ink) }
+    }
+  } else {
+    onStep?.(kind === 'slide' ? 'Removing glare and screen lines' : 'Removing glare and reflections'); await tick()
+    const src = kind === 'slide' ? ch.map((a) => boxSmooth(a, W, H, 1)) : ch // soften the screen's moire first
+    const K = Math.round(W / (kind === 'slide' ? 22 : 45))
+    const bgc = src.map((a) => boxSmooth(filter2(filter2(a, W, H, K, Math.max), W, H, K, Math.min), W, H, 8))
+    for (let i = 0; i < N; i++) {
+      const n = [0, 1, 2].map((c) => Math.min(1.15, src[c][i] / Math.max(30, bgc[c][i])))
+      const l = lumOf(n[0], n[1], n[2])
+      if (kind === 'slide') {
+        // levels + a little more colour; the slide's own colours stay
+        for (let c = 0; c < 3; c++) {
+          let v = l + (n[c] - l) * 1.35
+          v = Math.max(0, Math.min(1, (v - 0.1) / 0.84))
+          out[c][i] = mode === 'bw' ? 0 : Math.pow(v, 1.12)
+        }
+        if (mode === 'bw') { const v = Math.pow(Math.max(0, Math.min(1, (l - 0.1) / 0.84)), 1.12); out[0][i] = out[1][i] = out[2][i] = v }
+      } else {
+        const chroma = Math.max(...n) - Math.min(...n)
+        const a = l > 0.86 ? 0 : Math.min(1, Math.pow((0.86 - l) / 0.5, 0.75)) // marker strength
+        if (mode !== 'bw' && chroma > 0.08) { const mx = Math.max(...n, 1e-3); for (let c = 0; c < 3; c++) { const ink = Math.min(1, Math.max(0, (n[c] - Math.min(...n)) / mx)) * 0.7; out[c][i] = 1 - a * (1 - ink) } }
+        else for (let c = 0; c < 3; c++) out[c][i] = 1 - a * 0.92
+      }
+    }
+  }
+  onStep?.(kind === 'slide' ? 'Sharpening text' : 'Making the writing bold and clear'); await tick()
+  const fin = kind === 'slide'
+    ? out.map((a) => { const b = boxSmooth(a, W, H, 2); const r = new Float32Array(N); for (let i = 0; i < N; i++) r[i] = a[i] + 0.7 * (a[i] - b[i]); return r })
+    : out.map((a) => filter2(a, W, H, 1, Math.min)) // thicker strokes
+  if (kind !== 'slide') { const b = Math.round(W * 0.014); for (let y = 0; y < H; y++) for (let x2 = 0; x2 < W; x2++) if (x2 < b || y < b || x2 >= W - b || y >= H - b) for (let c = 0; c < 3; c++) fin[c][y * W + x2] = 1 } // no frame edges
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const x = cv.getContext('2d'), id = x.createImageData(W, H), f = id.data
+  for (let i = 0; i < N; i++) { for (let c = 0; c < 3; c++) f[i * 4 + c] = Math.max(0, Math.min(255, fin[c][i] * 255)); f[i * 4 + 3] = 255 }
+  x.putImageData(id, 0, 0)
+  return { src: cv.toDataURL('image/jpeg', 0.9), width: W, height: H, found, corners: quad, kind }
+}
 
 // Bent and folded pages make text lines wave up and down across the page. Cut the page into
 // vertical strips, find how far each strip's lines sit above or below its neighbour's (by
