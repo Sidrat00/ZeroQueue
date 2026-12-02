@@ -762,3 +762,10 @@ img.face.dim{filter:grayscale(1);opacity:.6}
 .scan-samples .chip{border:1px solid var(--line,#d8d8d8);background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;cursor:pointer}
 .kind-sel{display:flex;align-items:center;gap:4px;color:var(--muted,#666)}
 .kind-sel select{font:inherit;font-size:12px;padding:4px 6px;border-radius:8px;border:1px solid #ccc;background:#fff}
+.bk-bal{background:#fff5fa;display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.bk-bal.low{background:#fff4f2}
+.bk-bal .spin{margin-right:6px}
+.demo-tag{font-size:10px;font-weight:700;letter-spacing:.06em;color:#8a5a00;background:#fff1c2;border-radius:6px;padding:2px 6px}
+.bk-demo{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.bk-demo button{border:1px solid #e7c6d6;background:#fff;border-radius:99px;padding:3px 9px;font-size:11.5px;cursor:pointer}
+.bk-demo button.on{background:#e2136e;color:#fff;border-color:#e2136e}

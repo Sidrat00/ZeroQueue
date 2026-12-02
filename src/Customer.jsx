@@ -647,6 +647,9 @@ function JobView({ cur, back, go }) {
   const [pay, setPay] = useState(null)
   const [txn, setTxn] = useState('')
   const [stars, setStars] = useState(0)
+  const bal = useStore((s) => s.bkashBalance ?? 500)
+  const [checking, setChecking] = useState(false)
+  const openBkash = () => { setPay('bkash'); setChecking(true); setTimeout(() => setChecking(false), 900) }
   if (!job) return null
   const gone = fileGone(job)
   return (
@@ -704,8 +707,29 @@ function JobView({ cur, back, go }) {
             {!job.paymentChoice ? (
               <>
                 <h4>How will you pay {taka(job.price)}?</h4>
-                {!pay && <div className="btns"><button className="btn ghost" onClick={() => updateJob(job.id, { paymentChoice: 'cash' }, 'Customer will pay cash')}><I n="cash" s={17} /> Cash</button><button className="btn bkash" onClick={() => setPay('bkash')}>bKash</button></div>}
-                {pay === 'bkash' && (
+                {!pay && <div className="btns"><button className="btn ghost" onClick={() => updateJob(job.id, { paymentChoice: 'cash' }, 'Customer will pay cash')}><I n="cash" s={17} /> Cash</button><button className="btn bkash" onClick={openBkash}>bKash</button></div>}
+                {pay === 'bkash' && checking && <div className="card flat bk-bal"><span className="spin" /> Checking your bKash balance…</div>}
+                {pay === 'bkash' && !checking && (
+                  <div className={'card flat bk-bal' + (bal < job.price ? ' low' : '')}>
+                    <div className="between"><span className="small muted">Your bKash balance</span><span className="demo-tag">DEMO</span></div>
+                    <div className="price-big" style={{ fontSize: 26, color: bal < job.price ? '#b42318' : '#e2136e' }}>{taka(bal)}</div>
+                    {bal >= job.price
+                      ? <div className="small">Enough to pay {taka(job.price)}. You will have <b>{taka(bal - job.price)}</b> left.</div>
+                      : <div className="small">Not enough for {taka(job.price)}. You need <b>{taka(job.price - bal)}</b> more.</div>}
+                    <div className="bk-demo tiny"><span className="muted">Try:</span>
+                      <button className={bal >= job.price ? 'on' : ''} onClick={() => setState({ bkashBalance: 500 })}>Enough balance</button>
+                      <button className={bal < job.price ? 'on' : ''} onClick={() => setState({ bkashBalance: Math.max(0, Math.round(job.price * 0.4)) })}>Low balance</button>
+                    </div>
+                  </div>
+                )}
+                {pay === 'bkash' && !checking && bal < job.price && (
+                  <>
+                    <button className="btn" onClick={() => updateJob(job.id, { paymentChoice: 'cash' }, 'Customer will pay cash (bKash balance too low)')}><I n="cash" s={17} /> Pay {taka(job.price)} in cash at the counter</button>
+                    <p className="tiny muted" style={{ margin: '8px 2px' }}>No cash with you? Add money in your bKash app, then tap Check again.</p>
+                    <div className="btns"><button className="btn ghost sm" onClick={openBkash}>Check again</button><button className="btn ghost sm" onClick={() => setPay(null)}>Back</button></div>
+                  </>
+                )}
+                {pay === 'bkash' && !checking && bal >= job.price && (
                   <div className="card flat" style={{ background: '#fff5fa' }}>
                     <div className="small muted">Send money to</div>
                     <div className="price-big" style={{ fontSize: 22, color: '#e2136e' }}>{shop.bkash}</div>
@@ -713,7 +737,7 @@ function JobView({ cur, back, go }) {
                     <label className="field" style={{ marginTop: 10 }}><span>bKash transaction ID</span><input className="input" placeholder="e.g. 9BK7Q2LX1M" value={txn} onChange={(e) => setTxn(e.target.value.toUpperCase())} /></label>
                     <div className="btns">
                       <button className="btn ghost sm" onClick={() => setTxn('9' + Math.random().toString(36).slice(2, 11).toUpperCase())}>Fill demo ID</button>
-                      <button className="btn bkash sm" disabled={txn.length < 8} onClick={() => updateJob(job.id, { paymentChoice: 'bkash', txn }, `Customer paid by bKash (${txn})`)}>I've paid</button>
+                      <button className="btn bkash sm" disabled={txn.length < 8} onClick={() => { setState({ bkashBalance: bal - job.price }); updateJob(job.id, { paymentChoice: 'bkash', txn }, `Customer paid by bKash (${txn})`) }}>I've paid</button>
                     </div>
                   </div>
                 )}

@@ -86,7 +86,7 @@ The competition asks teams to disclose all AI tools and APIs used. Here is every
 | CV maker (English / বাংলা) | **Template-based stand-in** that polishes the answers into a fixed layout | LLM API |
 | Office file page count | **Estimate** from file size, clearly labelled in the app | Server-side conversion to PDF, then exact count |
 
-SMS codes, bKash, the map, the printer connection and the backend are **simulated** in the prototype. Data is stored in your browser's `localStorage` (PINs are kept only as a hash, never as plain digits; a real build would check them on the server) and synced between tabs with `BroadcastChannel`, so you can open the customer and shop apps in two tabs.
+SMS codes, bKash (including the bKash balance shown before paying, which is a demo number you can switch between enough and low), the map, the printer connection and the backend are **simulated** in the prototype. Data is stored in your browser's `localStorage` (PINs are kept only as a hash, never as plain digits; a real build would check them on the server) and synced between tabs with `BroadcastChannel`, so you can open the customer and shop apps in two tabs.
 
 ### Open-source libraries
 - [React](https://react.dev) (MIT) and [Vite](https://vite.dev) (MIT)
