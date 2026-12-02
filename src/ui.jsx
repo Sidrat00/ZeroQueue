@@ -236,20 +236,7 @@ export function MapPicker({ value, onChange, t = (k) => k }) {
   )
 }
 
-/* Logo mark: obsidian badge with a silver-chrome printer, same finish as the wordmark */
+/* Logo mark: silver chrome badge with an onyx printer */
 export function LogoMark({ size = 34, icon = 19 }) {
-  const id = useId().replace(/:/g, '')
-  return (
-    <div className="logo-mark" style={{ width: size, height: size }}>
-      <svg width={icon} height={icon} viewBox="0 0 24 24" fill="none" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <defs>
-          <linearGradient id={'chr' + id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffffff" /><stop offset=".3" stopColor="#d3d7db" /><stop offset=".5" stopColor="#8d949b" />
-            <stop offset=".58" stopColor="#5d646b" /><stop offset=".78" stopColor="#c9ced3" /><stop offset="1" stopColor="#f4f5f6" />
-          </linearGradient>
-        </defs>
-        <path d={P.printer} stroke={`url(#chr${id})`} />
-      </svg>
-    </div>
-  )
+  return <div className="logo-mark" style={{ width: size, height: size }}><I n="printer" s={icon} /></div>
 }

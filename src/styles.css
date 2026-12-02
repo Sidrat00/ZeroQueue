@@ -616,9 +616,6 @@ img.profile-av{object-fit:cover;padding:0}
 .dist-bar{height:6px;border-radius:3px;background:#e3e6e8;margin-top:10px;overflow:hidden}
 .dist-bar span{display:block;height:100%;background:linear-gradient(90deg,#536878,#0A0A0A);border-radius:3px;transition:width 1s}
 
-/* logo mark: obsidian badge, chrome rim, silver printer */
-.logo-mark,.screen .logo .logo-mark{background:radial-gradient(120% 120% at 30% 20%,#3a4650 0%,#1a1f24 45%,#0A0A0A 100%);-webkit-background-clip:border-box;background-clip:border-box;color:transparent;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(229,228,226,.55),inset 0 2px 3px rgba(255,255,255,.18),0 0 0 1.5px #8d949b,0 4px 10px rgba(0,0,0,.35);filter:none}
-.logo-mark svg{filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
-/* page header wordmark: light chrome on the dark page */
-header .logo,.top .logo,body>#root .logo:not(.screen .logo){background:linear-gradient(180deg,#ffffff 0%,#e3e6e9 35%,#9aa1a8 52%,#6f767d 58%,#d7dbdf 80%,#ffffff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* logo mark: silver chrome badge with an onyx printer (header, phones, tab icon) */
+.logo-mark,.screen .logo .logo-mark{background:linear-gradient(180deg,#fff,#c8ccd1 40%,#7b8189 55%,#eef0f2 70%,#a3a8ae);-webkit-background-clip:border-box;background-clip:border-box;color:#0A0A0A;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.35);filter:none}
 img.face.dim{filter:grayscale(1);opacity:.6}
