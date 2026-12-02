@@ -178,7 +178,30 @@ export async function cleanScan(src, onStep, { mode = 'colour' } = {}) {
   const mg = Math.round(OW * 0.008)
   for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) if (x < mg || y < mg || x >= OW - mg || y >= OH - mg) { const j = y * OW + x; N[0][j] = N[1][j] = N[2][j] = 1 }
   onStep?.('Straightening bent and folded lines'); await tick()
-  const field = lineField(N, OW, OH)
+  const field1 = lineField(N, OW, OH)
+  // second pass: on the roughly flattened page, fit a smooth curve to every text line and
+  // table rule and pull each one onto a single level row (this also removes any leftover tilt)
+  const L1 = new Float32Array(OW * OH)
+  for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
+    const yy = y + field1(x, y), x0 = x, y0 = yy | 0, ay = yy - y0
+    if (y0 < 0 || y0 >= OH - 1) { L1[y * OW + x] = 1; continue }
+    const k = y0 * OW + x0, l0 = 0.3 * N[0][k] + 0.59 * N[1][k] + 0.11 * N[2][k], l1 = 0.3 * N[0][k + OW] + 0.59 * N[1][k + OW] + 0.11 * N[2][k + OW]
+    L1[y * OW + x] = l0 * (1 - ay) + l1 * ay
+  }
+  const remap = (L, fld) => {
+    const out = new Float32Array(OW * OH)
+    for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
+      const yy = y + fld(x, y), y0 = yy | 0, ay = yy - y0
+      out[y * OW + x] = y0 < 0 || y0 >= OH - 1 ? 1 : L[y0 * OW + x] * (1 - ay) + L[(y0 + 1) * OW + x] * ay
+    }
+    return out
+  }
+  // three rounds: the first levels most lines, so the next ones find every line cleanly
+  const fa = baselineField(L1, OW, OH)
+  const fb = baselineField(remap(L1, fa), OW, OH)
+  const fab = (x, y) => { const yb = y + fb(x, y); return yb - y + fa(x, yb) }
+  const fc3 = baselineField(remap(L1, fab), OW, OH)
+  const field = (x, y) => { const yc = y + fc3(x, y), ya = yc + fab(x, yc); return ya - y + field1(x, ya) }
   onStep?.(mode === 'bw' ? 'Sharpening every letter (black and white)' : 'Sharpening every letter, keeping ink colour'); await tick()
   // final page at 200 DPI A4 width; ink edges are redrawn with a steep curve so letters come out crisp
   const FW = 1654, zs = FW / OW, FH = Math.round(OH * zs)
@@ -330,4 +353,115 @@ function lineField(N, W, H) {
     const s0 = Math.min(S - 2, u | 0), b0 = Math.min(B - 2, v | 0), au = u - s0, av = v - b0
     return (OFF[s0][b0] * (1 - au) + OFF[s0 + 1][b0] * au) * (1 - av) + (OFF[s0][b0 + 1] * (1 - au) + OFF[s0 + 1][b0 + 1] * au) * av
   }
+}
+
+// Find each text line / table rule, measure where its ink sits in narrow columns, fit a smooth
+// cubic through those points and return the shift that puts the whole line on one level row.
+function baselineField(L, W, H) {
+  const ink = new Float32Array(W * H)
+  for (let j = 0; j < W * H; j++) ink[j] = L[j] < 0.6 ? 0.6 - L[j] : 0
+  const x0 = Math.round(W * 0.03), x1 = Math.round(W * 0.97)
+  // letters only: drop long horizontal strokes (pen underlines, table rules) so they don't pose as baselines
+  const lt = new Float32Array(ink)
+  for (let y = 0; y < H; y++) {
+    let st = -1
+    for (let x = 0; x <= W; x++) {
+      const on = x < W && ink[y * W + x] > 0.12
+      if (on && st < 0) st = x
+      if (!on && st >= 0) { if (x - st > 22) for (let q = st; q < x; q++) lt[y * W + q] = 0; st = -1 }
+    }
+  }
+  const R = new Float32Array(H)
+  for (let y = 0; y < H; y++) { let t = 0; for (let x = x0; x < x1; x++) t += ink[y * W + x]; R[y] = t }
+  const Rs = new Float32Array(H)
+  for (let y = 0; y < H; y++) { let t = 0, n = 0; for (let k = -1; k <= 1; k++) if (y + k >= 0 && y + k < H) { t += R[y + k]; n++ } Rs[y] = t / n }
+  const pos = [...Rs].filter((v) => v > 0.5).sort((a, b) => a - b)
+  const thr = Math.max(1.5, (pos[Math.floor(pos.length * 0.5)] || 0) * 0.25)
+  const bands = []
+  for (let y = 0; y < H;) {
+    if (Rs[y] <= thr) { y++; continue }
+    let e = y; while (e < H && Rs[e] > thr) e++
+    if (e - y >= 3 && e - y <= 70) bands.push([Math.max(0, y - 2), Math.min(H - 1, e + 2)])
+    y = e
+  }
+  const SW = 30, lines = []
+  for (const [b0, b1] of bands) {
+    const pts = []
+    // baseline per narrow column: lowest row that still has a good share of the ink
+    // (letters sit on it; the thin tails of g, p, y are ignored)
+    const rows = new Float32Array(b1 - b0 + 1)
+    for (let sx = x0; sx + SW <= x1; sx += 12) {
+      let wsum = 0, mx = 0
+      for (let y = b0; y <= b1; y++) { let t = 0; for (let x = sx; x < sx + SW; x++) t += lt[y * W + x]; rows[y - b0] = t; wsum += t; if (t > mx) mx = t }
+      if (wsum < SW * 0.15) continue
+      let bl = b1 - b0; while (bl > 0 && rows[bl] < mx * 0.3) bl--
+      // sub-pixel: where the ink profile falls through 30% just below bl
+      const fr = bl + 1 <= b1 - b0 ? (rows[bl] - mx * 0.3) / Math.max(1e-6, rows[bl] - rows[bl + 1]) : 0
+      pts.push([sx + SW / 2, b0 + bl + Math.max(0, Math.min(1, fr)), wsum])
+    }
+    if (pts.length < 10) continue
+    const span = pts[pts.length - 1][0] - pts[0][0]
+    if (span < W * 0.25) continue
+    let gap = 0; for (let k = 1; k < pts.length; k++) gap = Math.max(gap, pts[k][0] - pts[k - 1][0])
+    if (gap > W * 0.15) continue // words far apart (a form line like "ID: ... Section:"): too gappy to trust
+    // weighted cubic fit, twice with outliers down-weighted
+    const xm = (pts[0][0] + pts[pts.length - 1][0]) / 2, xs = span / 2
+    let coef = null
+    for (let it = 0; it < 3; it++) {
+      const A = Array.from({ length: 4 }, () => new Float64Array(5))
+      for (const [px, py, pw0] of pts) {
+        const u = (px - xm) / xs, bv = [1, u, u * u, u * u * u]
+        let pw = Math.sqrt(pw0)
+        if (coef) { const r = py - (coef[0] + coef[1] * u + coef[2] * u * u + coef[3] * u * u * u); pw *= 1 / (1 + (r / 3) ** 2) }
+        for (let i = 0; i < 4; i++) { for (let k = 0; k < 4; k++) A[i][k] += pw * bv[i] * bv[k]; A[i][4] += pw * bv[i] * py }
+      }
+      coef = solve4(A)
+      if (!coef) break
+    }
+    if (!coef) continue
+    const fc = (x) => { let u = (x - xm) / xs; u = Math.max(-1, Math.min(1, u)); return coef[0] + coef[1] * u + coef[2] * u * u + coef[3] * u * u * u }
+    // local bumps the cubic can't follow (sharp fold): smoothed residuals of the column points
+    const r0 = pts.map(([px, py]) => py - fc(px))
+    const res = pts.map(([px, , pw], k) => { const v = r0.slice(Math.max(0, k - 2), k + 3).sort((p, q) => p - q); return [px, Math.max(-12, Math.min(12, v[v.length >> 1])), pw] })
+    const f = (x) => {
+      let t = 0, wt = 0
+      for (const [px, r, pw] of res) { const d = (x - px) / 16; if (d > -3 && d < 3) { const k = pw * Math.exp(-0.5 * d * d); t += k * r; wt += k } }
+      return fc(x) + (wt > 1e-6 ? (t / wt) * Math.min(1, wt / 20) : 0)
+    }
+    let tgt = 0; for (let k = 0; k <= 20; k++) tgt += f(xm + xs * (k / 10 - 1)); tgt /= 21
+    let bad = false; for (let k = 0; k <= 20; k++) if (Math.abs(fc(xm + xs * (k / 10 - 1)) - tgt) > 18) bad = true
+    const med = r0.map(Math.abs).sort((p, q) => p - q)[r0.length >> 1]
+    if (!bad && med < 2.5) lines.push({ y: tgt, f, fc })
+  }
+  lines.sort((a, b) => a.y - b.y)
+  if (!lines.length) return () => 0
+  // a fold bends every line at the same place; an underline or tick only affects one line.
+  // So the local (non-cubic) part of each line is replaced by the median over its neighbours.
+  const GX = 64, gx = W / (GX - 1)
+  const loc = lines.map((l) => Float32Array.from({ length: GX }, (_, i) => l.f(i * gx) - l.fc(i * gx)))
+  const tab = lines.map((l, k) => Float32Array.from({ length: GX }, (_, i) => {
+    const v = []; for (let q = Math.max(0, k - 2); q <= Math.min(lines.length - 1, k + 2); q++) v.push(loc[q][i])
+    v.sort((p, r) => p - r)
+    return l.fc(i * gx) - l.y + v[v.length >> 1]
+  }))
+  const at = (k, x) => { const u = x / gx, i = Math.min(GX - 2, Math.max(0, u | 0)), a = u - i; return tab[k][i] * (1 - a) + tab[k][i + 1] * a }
+  return (x, y) => {
+    if (y <= lines[0].y) return at(0, x)
+    const n = lines.length
+    if (y >= lines[n - 1].y) return at(n - 1, x)
+    let lo = 0, hi = n - 1
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (lines[m].y <= y) lo = m; else hi = m }
+    const a = (y - lines[lo].y) / (lines[hi].y - lines[lo].y)
+    return at(lo, x) * (1 - a) + at(hi, x) * a
+  }
+}
+function solve4(A) {
+  const n = 4
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r
+    if (Math.abs(A[p][c]) < 1e-9) return null
+    ;[A[c], A[p]] = [A[p], A[c]]
+    for (let r = 0; r < n; r++) if (r !== c) { const k = A[r][c] / A[c][c]; for (let q = c; q <= n; q++) A[r][q] -= k * A[c][q] }
+  }
+  return [0, 1, 2, 3].map((i) => A[i][4] / A[i][i])
 }

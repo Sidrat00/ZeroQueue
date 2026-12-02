@@ -147,7 +147,7 @@ export function Booth({ back, onPrint }) {
       for (let c = 3; c > 0; c--) { setCount(c); await new Promise((r) => setTimeout(r, 700)) }
       setCount(0)
       const v = video.current, c = document.createElement('canvas'); c.width = 600; c.height = 600
-      const s = Math.min(v.videoWidth, v.videoHeight); const x = c.getContext('2d'); x.translate(600, 0); x.scale(-1, 1)
+      const s = Math.min(v.videoWidth, v.videoHeight); const x = c.getContext('2d') // preview is mirrored like a mirror; the saved photo is not, so text reads the right way
       x.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, 600, 600)
       out.push(c.toDataURL('image/jpeg', 0.85))
       setPhotos((p) => { const n = [...p]; n[i] = out[i]; return n })

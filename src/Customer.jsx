@@ -1107,18 +1107,38 @@ function ScanCam({ onDone, onFail }) {
   const [stream, setStream] = useState(null)
   const [shots, setShots] = useState([])
   const [flash, setFlash] = useState(false)
+  const [front, setFront] = useState(false) // only a front / laptop camera was available
+  const [cams, setCams] = useState([]) // back cameras, if the phone has several
+  const [camIx, setCamIx] = useState(0)
   useEffect(() => {
     let s, dead = false
     ;(async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera')
-        s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+        const hi = { width: { ideal: 1920 }, height: { ideal: 1080 } }
+        const id = cams[camIx]?.deviceId
+        let isFront = false
+        try {
+          // back camera only
+          s = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, ...hi } : { facingMode: { exact: 'environment' }, ...hi }, audio: false })
+        } catch (e) {
+          if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') throw e
+          // no back camera (laptop): use the webcam, mirrored on screen like a mirror
+          s = await navigator.mediaDevices.getUserMedia({ video: hi, audio: false })
+          isFront = true
+        }
+        const fm = s.getVideoTracks()[0]?.getSettings?.().facingMode
+        if (fm === 'environment') isFront = false; else if (fm === 'user') isFront = true
         if (dead) { s.getTracks().forEach((t) => t.stop()); return }
-        setStream(s)
+        setFront(isFront); setStream(s)
+        if (!isFront && !cams.length) {
+          const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && /back|rear|environment/i.test(d.label))
+          if (all.length > 1 && !dead) setCams(all)
+        }
       } catch { if (!dead) onFail() }
     })()
     return () => { dead = true; s?.getTracks().forEach((t) => t.stop()) }
-  }, [onFail])
+  }, [onFail, camIx]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (vid.current && stream) { vid.current.srcObject = stream; vid.current.play?.().catch(() => {}) } }, [stream])
   const snap = () => {
     const v = vid.current
@@ -1132,8 +1152,10 @@ function ScanCam({ onDone, onFail }) {
   return (
     <div className="scancam">
       <div className="sc-view">
-        <video ref={vid} playsInline muted autoPlay />
+        <video ref={vid} playsInline muted autoPlay className={front ? 'mirror' : ''} />
         <div className="sc-guide" />
+        {front && stream && <div className="sc-note">No back camera found, so your computer's camera is on. Scanning works best with a phone's back camera, or use Upload photos.</div>}
+        {cams.length > 1 && <button className="sc-switch" onClick={() => { setStream(null); setCamIx((camIx + 1) % cams.length) }}><I n="camera" s={14} /> Switch lens</button>}
         {flash && <div className="sc-flash" />}
         {!stream && <div className="sc-wait"><span className="spin" /> Opening camera…</div>}
         <div className="sc-tip">Fit the page inside the frame. Some table around it is fine.</div>
