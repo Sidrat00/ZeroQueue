@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS, SHOP_ID, endConnections } from './store'
 import { APP_NAME, TAGLINE } from './config'
-import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink } from './ui'
+import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink, LogoMark } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText } from './ai'
 import { cleanScan, samplePhoto } from './scan'
 import { CV_QUESTIONS, CV_SAMPLE, writeCV } from './cv'
@@ -181,7 +181,7 @@ export function Login({ side = 'customer' }) {
   return (
     <div className="body" style={{ paddingTop: 26 }}>
       <div className="lang-switch"><I n="globe" s={14} /><button className={lang === 'en' ? 'on' : ''} onClick={() => setLang(side, 'en')}>English</button><button className={lang === 'bn' ? 'on' : ''} onClick={() => setLang(side, 'bn')}>বাংলা</button></div>
-      <div className="logo" style={{ fontSize: 26, marginBottom: 8 }}><div className="logo-mark" style={{ width: 44, height: 44 }}><I n="printer" s={24} /></div>{APP_NAME}</div>
+      <div className="logo" style={{ fontSize: 26, marginBottom: 8 }}><LogoMark size={46} icon={25} />{APP_NAME}</div>
       <p className="muted" style={{ marginBottom: 18 }}>{t(shopSide ? 'Shop owner app: take jobs, print, get paid.' : TAGLINE)}</p>
       {mode !== 'forgot' && <div className="tabs2"><Chips value={mode} onChange={switchMode} options={[['login', t('Log in')], ['signup', t('Sign up')]]} /></div>}
       <h3 style={{ marginBottom: 4 }}>{title}</h3>

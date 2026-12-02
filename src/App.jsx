@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Customer from './Customer'
 import Shop from './Shop'
-import { I } from './ui'
+import { I, LogoMark } from './ui'
 import { useStore, setState, resetDemo, fileGone, DAY } from './store'
 import { APP_NAME, TAGLINE } from './config'
 
@@ -43,7 +43,7 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <div className="logo"><div className="logo-mark"><I n="printer" s={19} /></div>{APP_NAME}</div>
+        <div className="logo"><LogoMark size={36} icon={20} />{APP_NAME}</div>
         <span className="tagline">{TAGLINE}</span>
         <span className="spacer" />
         <div className="seg">
