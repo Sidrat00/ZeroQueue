@@ -1,3 +1,4 @@
+import { guestWifi, WifiQr } from './guestwifi'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, taka, fmtTime, maskPhone, fileGone, SHOP_ID, endConnections } from './store'
 import { Phone, AppBar, I, Pill, Alert, Chips, Thumb, Switch, useJobWatcher, Countdown, MapPicker, mapsEmbed } from './ui'
@@ -302,6 +303,7 @@ function Settings() {
       <ShopHeader title="Shop setup" />
       <div className="body" style={{ paddingTop: 12 }}>
         <WifiPrinter shop={shop} upd={upd} />
+        <GuestWifi shop={shop} upd={upd} />
         <div className="card">
           <h4>{t('Price list')}</h4>
           <p className="tiny muted" style={{ marginBottom: 8 }}>Set once. Every quote uses these rates. Try changing one and get a new quote on the customer phone.</p>
@@ -425,6 +427,36 @@ const FOUND = [
   { name: 'Canon PIXMA G3010', ip: '192.168.0.41', colour: true },
   { name: 'Epson L3250', ip: '192.168.0.57', colour: true },
 ]
+function GuestWifi({ shop, upd }) {
+  const t = useT('shop')
+  const w = guestWifi(shop)
+  const [show, setShow] = useState(false)
+  const set = (patch) => upd({ guestWifi: { ...w, demo: false, ...patch } })
+  return (
+    <div className="card wifi-card">
+      <div className="between"><h4 style={{ margin: 0 }}><I n="wifi" s={16} /> {t('Wi-Fi for customers')}</h4>
+        <button className={'switch' + (w.on ? ' on' : '')} aria-label="Customer Wi-Fi on or off" onClick={() => set({ on: !w.on })} /></div>
+      <p className="tiny muted" style={{ margin: '6px 0 10px' }}>{t('Customers with no mobile data can join your Wi-Fi in the shop and send files from their phone. Use a guest network on your router if it has one, so they never reach your printer settings.')}</p>
+      {w.on && <>
+        <label className="field"><span>{t('Wi-Fi name')}</span><input className="input" value={w.ssid} onChange={(e) => set({ ssid: e.target.value })} /></label>
+        <label className="field"><span>{t('Password')}</span><input className="input" value={w.pass} onChange={(e) => set({ pass: e.target.value })} /></label>
+        <button className="btn ghost sm" onClick={() => setShow(true)}><I n="eye" s={15} /> {t('Show QR code for the counter')}</button>
+      </>}
+      {show && (
+        <div className="pp-view" onClick={() => setShow(false)}>
+          <div className="pp-view-in wifi-show" onClick={(e) => e.stopPropagation()}>
+            <div className="between"><b>{t('No mobile data?')}</b><button className="back" onClick={() => setShow(false)} aria-label="Close"><I n="x" s={16} /></button></div>
+            <p className="small" style={{ margin: '4px 0 10px' }}>{t('Scan with your camera to join our Wi-Fi, then send your file in ZeroQueue.')}</p>
+            <WifiQr wifi={w} size={220} />
+            <dl className="kv" style={{ marginTop: 10 }}><dt>{t('Wi-Fi name')}</dt><dd><b>{w.ssid}</b></dd><dt>{t('Password')}</dt><dd><b>{w.pass}</b></dd></dl>
+            <p className="tiny muted">{t('Turn this screen to the customer, or print it and keep it on the counter.')}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function WifiPrinter({ shop, upd }) {
   const t = useT('shop')
   const [scan, setScan] = useState('idle') // idle | scanning | found
@@ -440,7 +472,7 @@ function WifiPrinter({ shop, upd }) {
         <div className="grow"><div className="bold small">{shop.printer}</div><div className="tiny muted">{shop.printerIp || '192.168.0.23'} · {t('on your shop Wi-Fi')}</div></div>
         <Pill tone="green">{t('Connected')}</Pill>
       </div>
-      <p className="tiny muted" style={{ margin: '8px 0 10px' }}>{t('ZeroQueue prints straight to a printer that is joined to your shop\'s Wi-Fi router. Keep this phone on the same Wi-Fi. No computer or cable needed.')}</p>
+      <p className="tiny muted" style={{ margin: '8px 0 10px' }}>{t('This phone runs your shop. It is on your shop\'s Wi-Fi router and sends each job straight to the Wi-Fi printer. No PC or cable needed. (No phone? The same shop app also works in a PC browser.)')}</p>
       {scan === 'idle' && <div className="btns"><button className="btn ghost sm" onClick={find}><I n="search" s={15} /> {t('Find printers')}</button><button className="btn ghost sm" disabled={test === 'printing'} onClick={testPage}><I n="printer" s={15} /> {test === 'printing' ? t('Printing…') : t('Test page')}</button></div>}
       {test === 'done' && <Alert tone="green">{t('Test page sent. If it came out, you are ready.')}</Alert>}
       {scan === 'scanning' && <div className="pf-busy"><span className="spin" /> {t('Looking for printers on this Wi-Fi…')}</div>}

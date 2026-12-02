@@ -4,6 +4,7 @@ import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink, LogoMark } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText, pagesToPrint, renderPdfPage } from './ai'
 import { putBlob, getBlob } from './filestore'
+import { NoDataHelp } from './guestwifi'
 import { cleanScan, makePdf, SAMPLE_SCANS, SAMPLE_BOARDS, KINDS } from './scan'
 import { enhancePhoto, printLook, dpiOnA4 } from './enhance'
 import { Booth } from './booth'
@@ -408,6 +409,7 @@ function ShopSheet({ shop, onClose, onSend, onVisit }) {
         </div>
         {shop.open && <button className="btn" style={{ marginBottom: 10 }} onClick={() => onVisit(visit ? visit.id : requestVisit(shop))}><I n="dir" s={16} /> {visit ? t('See my visit') : t('Ask to visit and get directions')}</button>}
         {!user?.photo && shop.open && !visit && <p className="tiny muted" style={{ margin: '-4px 2px 10px' }}>{t('Tip: add your photo in Profile so the shopkeeper can recognise you. It is optional.')}</p>}
+        <NoDataHelp shop={shop} t={t} />
         <div className="card flat">
           <h4>Price list</h4>
           <dl className="kv">
@@ -1031,6 +1033,7 @@ function Visit({ cur, back, go }) {
               : <Alert tone="blue" icon="info">{t('This sample shop has no real address, so the route above is a demo. Shops that sign up set a real map pin.')}</Alert>}
             <p className="tiny muted" style={{ margin: '8px 2px' }}>{t('The shopkeeper can see how far away you are until the visit ends.')} {c.photo ? t('They can also see your photo, only during this visit.') : ''}</p>
             <button className="btn ghost" style={{ marginTop: 4 }} onClick={() => go('upload', { shopId: shop.id })}><I n="send" s={16} /> {t('Send a file to this shop')}</button>
+            <div style={{ marginTop: 10 }}><NoDataHelp shop={shop} t={t} /></div>
           </>
         )}
         {['pending', 'accepted'].includes(c.status) && <button className="btn ghost sm" style={{ margin: '10px auto 0', color: 'var(--red)' }} onClick={() => { endConnections((x) => x.id === c.id, 'customer'); back() }}>{t('End visit')}</button>}

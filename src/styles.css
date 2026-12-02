@@ -779,3 +779,9 @@ body.app-only .statusbar{display:none}
 body.app-only .shopapp .appbar{padding-top:max(12px, env(safe-area-inset-top))}
 body.app-only .build-tag{bottom:auto;top:2px}
 @media (min-width:600px){ body.app-only .phone{width:430px;margin:0 auto;box-shadow:0 0 0 1px rgba(0,0,0,.08)} body.app-only{background:#e9ebee} }
+.nodata{padding:0;margin-bottom:10px;overflow:hidden}
+.nodata-head{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;background:none;border:0;font:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer;color:inherit}
+.nodata-body{padding:0 12px 12px}
+.nodata-body .kv{margin:6px 0}
+.wifi-qr{display:block;margin:0 auto;border-radius:10px;background:#fff;padding:8px;box-sizing:content-box}
+.wifi-show{text-align:left}
