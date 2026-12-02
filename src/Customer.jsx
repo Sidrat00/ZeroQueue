@@ -4,6 +4,7 @@ import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink, LogoMark } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText } from './ai'
 import { cleanScan, samplePhoto } from './scan'
+import { enhancePhoto, printLook, dpiOnA4 } from './enhance'
 import { CV_QUESTIONS, CV_SAMPLE, writeCV } from './cv'
 import { useT, useLang, setLang, bnNum } from './i18n'
 import { PhotoCapture, Avatar, demoAvatar, fmtDist, walkMins, mapDist } from './photo'
@@ -510,14 +511,14 @@ function Configure({ back, reset, cur, user }) {
   if (!file) return <><AppBar title="Print settings" onBack={back} /><div className="body"><div className="empty">This file is no longer in your folder.</div></div></>
   const shop = shops.find((s) => s.id === shopId)
   const q = quote(file, st, shop.rates)
-  const warns = warningsFor(file)
+  const warns = warningsFor({ ...file, useEnhanced: st.enhanced })
   const set = (k, v) => setSt((x) => ({ ...x, [k]: v }))
   const special = ['passport', 'stamp', 'photo', 'certificate'].includes(st.quality)
 
   const send = (force) => {
     if (force !== true && !known.includes(shopId)) { setCheck(true); return }
     const settings = range === 'all' ? { ...st, from: undefined, to: undefined } : st
-    const fileSnap = { name: file.aiName, type: file.type, pages: file.pages, colorPages: file.colorPages.length, blankPages: file.blankPages, thumb: file.thumb, warnings: warns.map((w) => w.text) }
+    const fileSnap = { name: file.aiName, type: file.type, pages: file.pages, colorPages: file.colorPages.length, blankPages: file.blankPages, thumb: st.enhanced && file.enhancedThumb ? file.enhancedThumb : file.thumb, enhanced: !!st.enhanced, warnings: warns.map((w) => w.text) }
     if (editing) {
       updateJob(editing.id, { settings, price: q.total, quote: q, status: 'sent', undoReason: null, file: fileSnap }, 'Customer edited and sent again')
       reset('job', { id: editing.id })
@@ -553,6 +554,7 @@ function Configure({ back, reset, cur, user }) {
           <Alert key={i} tone={w.tone}>{w.text}{w.fix === 'skipBlank' && <div style={{ marginTop: 6 }}><button className="chip on" style={{ padding: '4px 10px' }} onClick={() => set('skipBlank', !st.skipBlank)}>{st.skipBlank ? 'Blank pages skipped ✓' : 'Skip blank pages'}</button></div>}</Alert>
         ))}
         {sugg.tips.length > 0 && <Alert tone="blue" icon="spark">{sugg.tips.join(' ')}</Alert>}
+        {file.preview && <PhotoFix file={file} on={!!st.enhanced} setOn={(v) => set('enhanced', v)} paper={st.quality === 'photo' || st.quality === 'passport' || st.quality === 'stamp' ? 'photo' : 'plain'} />}
 
         <div className="card">
           <div className="section-t" style={{ marginTop: 0 }}>Quality</div>
@@ -825,6 +827,62 @@ function History({ go }) {
         ))}
       </div>
     </>
+  )
+}
+
+/* ---------------- photo fix + print preview ---------------- */
+function PhotoFix({ file, on, setOn, paper }) {
+  const [busy, setBusy] = useState(false)
+  const [views, setViews] = useState(null)
+  const [pos, setPos] = useState(50)
+  const autoRan = useRef(false)
+  const run = useCallback(async () => {
+    setBusy(true)
+    let enh = file.enhanced ? { src: file.enhanced, width: file.enhancedW, height: file.enhancedH } : null
+    if (!enh) {
+      await new Promise((r) => setTimeout(r, 60))
+      enh = await enhancePhoto(file.preview)
+      const scale = file.width / (await new Promise((res) => { const i = new Image(); i.onload = () => res(i.width); i.src = file.preview }))
+      enh = { ...enh, width: Math.round(file.width * 2), height: Math.round(file.height * 2), scale }
+      const thumb = await new Promise((res) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); const k = Math.min(1, 220 / Math.max(i.width, i.height)); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.75)) }; i.src = enh.src })
+      setState((s) => ({ files: s.files.map((f) => (f.id === file.id ? { ...f, enhanced: enh.src, enhancedW: enh.width, enhancedH: enh.height, enhancedThumb: thumb } : f)) }))
+    }
+    const soft = file.lowRes ? Math.min(2.2, 900 / Math.min(file.width, file.height)) : 0
+    const [before, after] = await Promise.all([printLook(file.preview, { soft, paper }), printLook(enh.src, { soft: 0, paper })])
+    setViews({ before, after, w: enh.width, h: enh.height })
+    setBusy(false)
+  }, [file, paper])
+  useEffect(() => { if (file.lowRes && !autoRan.current) { autoRan.current = true; run().then(() => setOn(true)) } }, [file.lowRes]) // eslint-disable-line
+  useEffect(() => { if (views) run() }, [paper]) // eslint-disable-line
+  const dpi0 = dpiOnA4(file.width, file.height)
+  return (
+    <div className="card photofix">
+      <div className="between"><h4 style={{ margin: 0 }}><I n="spark" s={16} /> Print preview</h4><span className="ai-tag"><I n="spark" s={11} /> AI ENHANCE</span></div>
+      <p className="tiny muted" style={{ margin: '4px 0 10px' }}>Photos come out of a shop printer duller and softer than on your screen. Compare how this one will look on paper, before and after the fix.</p>
+      {!views && !busy && <button className="btn" onClick={run}><I n="spark" s={16} /> Enhance and compare</button>}
+      {busy && !views && <div className="pf-busy"><span className="spin" /> Sharpening, upscaling and restoring colour…</div>}
+      {views && (
+        <>
+          <div className="cmp" style={{ '--pos': pos + '%' }}>
+            <img src={views.before} alt="Printed as it is" />
+            <img className="cmp-after" src={views.after} alt="Printed after AI enhance" />
+            <div className="cmp-line"><span><I n="dir" s={14} /></span></div>
+            <span className="cmp-tag l">As it is</span><span className="cmp-tag r">AI enhanced</span>
+            <input type="range" min="0" max="100" value={pos} onChange={(e) => setPos(+e.target.value)} aria-label="Compare before and after" />
+          </div>
+          <p className="tiny muted" style={{ margin: '6px 2px 10px', textAlign: 'center' }}>Drag to compare. Both sides show the printed look on {paper === 'photo' ? 'photo' : 'plain'} paper.</p>
+          <div className="kv2">
+            <div><b>{file.width}×{file.height}</b><span>As it is · ≈{dpi0} DPI on A4</span></div>
+            <div><b>{views.w}×{views.h}</b><span>Enhanced · ≈{dpiOnA4(views.w, views.h)} DPI on A4</span></div>
+          </div>
+          <div className="seg2">
+            <button className={on ? 'on' : ''} onClick={() => setOn(true)}><I n="check" s={14} /> Print enhanced{file.lowRes ? ' (recommended)' : ''}</button>
+            <button className={!on ? 'on' : ''} onClick={() => setOn(false)}>Print original</button>
+          </div>
+          {busy && <p className="tiny muted" style={{ marginTop: 6 }}>Updating preview…</p>}
+        </>
+      )}
+    </div>
   )
 }
 

@@ -82,7 +82,7 @@ export async function analyseImageSrc(src) {
   const st = pixelStats(ctx, c.width, c.height)
   return {
     pages: 1, colorPages: st.colour > 0.01 ? [1] : [], blankPages: st.ink < 0.0015 ? [1] : [], edgePages: [],
-    thumb: thumbFromCanvas(c), width: im.width, height: im.height, lowRes: Math.min(im.width, im.height) < 900, text: '',
+    thumb: thumbFromCanvas(c), preview: thumbFromCanvas(c, 700), width: im.width, height: im.height, lowRes: Math.min(im.width, im.height) < 900, text: '',
   }
 }
 
@@ -137,7 +137,7 @@ export function warningsFor(a) {
   const w = []
   if (a.blankPages?.length) w.push({ tone: 'amber', text: `Page ${a.blankPages.join(', ')} ${a.blankPages.length > 1 ? 'are' : 'is'} blank. Skip ${a.blankPages.length > 1 ? 'them' : 'it'}?`, fix: 'skipBlank' })
   if (a.edgePages?.length) w.push({ tone: 'amber', text: `Content is very close to the edge on page ${a.edgePages.slice(0, 4).join(', ')}. It may get cut off.` })
-  if (a.lowRes) w.push({ tone: 'red', text: `Low resolution (${a.width}×${a.height}). It may print blurry.` })
+  if (a.lowRes && !a.useEnhanced) w.push({ tone: 'red', text: `Low resolution (${a.width}×${a.height}). It may print blurry.` })
   if (a.estimated) w.push({ tone: 'blue', text: 'Page count is an estimate for office files. The shop confirms the exact count in the summary.' })
   return w
 }
@@ -190,5 +190,5 @@ export function quote(a, st, rates) {
 export function settingsText(st) {
   const q = { normal: '', certificate: ' · certificate paper', photo: ' · photo paper', passport: ' · passport size', stamp: ' · stamp size' }[st.quality]
   const range = st.from || st.to ? ` · pages ${st.from || 1}–${st.to || 'end'}` : ''
-  return `${st.color === 'color' ? 'Colour' : 'B/W'} · ${st.sides === 'double' ? 'Double-sided' : 'Single-sided'} · ${st.copies} cop${st.copies > 1 ? 'ies' : 'y'} · ${st.paper}${q}${range}${st.skipBlank ? ' · blank pages skipped' : ''}`
+  return `${st.color === 'color' ? 'Colour' : 'B/W'} · ${st.sides === 'double' ? 'Double-sided' : 'Single-sided'} · ${st.copies} cop${st.copies > 1 ? 'ies' : 'y'} · ${st.paper}${q}${range}${st.skipBlank ? ' · blank pages skipped' : ''}${st.enhanced ? ' · AI-enhanced photo' : ''}`
 }

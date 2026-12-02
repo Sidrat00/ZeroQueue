@@ -24,6 +24,7 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 - Shopkeeper selfie is required at sign-up (camera or upload). Customers see it on the shop card so they can recognise the shopkeeper and confirm the right shop, and it gives a record for safety. Customers can add their own photo in Profile (optional)
 - Visit requests: a customer asks a nearby shop "are you open, am I going the right way?". The shopkeeper accepts or says busy. Once accepted, the customer gets directions and the shopkeeper sees how far away the customer is (simulated walking in the demo; a real build would use live GPS)
 - The customer's photo is shown to a shopkeeper only during an accepted visit, and is wiped from the shop's side when the job is paid or the visit ends. Photos in this demo stay in the browser's local storage
+- Photo print preview: for photos, a before/after slider shows how the picture will look on paper (duller and softer than on screen), and an "AI enhance" fix upscales, sharpens and restores colour. The customer picks which version to print. In the prototype the enhance runs in the browser with classic image processing (upscale, unsharp mask, auto levels, saturation); a real build would use an AI super-resolution model
 - Profile pages for the customer (name, PIN change, stats, sign out) and the shopkeeper (owner, hours, weekly totals)
 - English / বাংলা switch in each profile (main screens are translated; deeper screens are still English in the prototype)
 - History sorted by the most recently shared file, grouped by day
