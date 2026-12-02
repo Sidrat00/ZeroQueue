@@ -4,7 +4,7 @@ import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink, LogoMark } from './ui'
 import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText, pagesToPrint, renderPdfPage } from './ai'
 import { putBlob, getBlob } from './filestore'
-import { cleanScan, samplePhoto } from './scan'
+import { cleanScan, makePdf, SAMPLE_SCANS } from './scan'
 import { enhancePhoto, printLook, dpiOnA4 } from './enhance'
 import { Booth } from './booth'
 import { CV_QUESTIONS, CV_SAMPLE, writeCV } from './cv'
@@ -1103,49 +1103,97 @@ function Profile() {
 
 /* ---------------- scan ---------------- */
 function Scan({ back, go }) {
-  const [src, setSrc] = useState(null)
-  const [out, setOut] = useState(null)
+  const [pages, setPages] = useState([]) // { id, src, out, busy }
+  const [mode, setMode] = useState('colour')
   const [steps, setSteps] = useState(null)
   const [sample, setSample] = useState(false)
-  const run = async (image, isSample) => {
-    setSrc(image); setOut(null); setSample(isSample); setSteps(['Loading photo'])
-    const r = await cleanScan(image, (s) => setSteps((x) => [...x, s]))
-    setOut(r); setSteps(null)
+  const [view, setView] = useState({})
+  const [saving, setSaving] = useState(false)
+  const camIn = useRef(), upIn = useRef()
+  const process = async (srcs, isSample) => {
+    if (isSample) setSample(true)
+    for (const src of srcs) {
+      const id = uid()
+      setPages((p) => [...p, { id, src, out: null }])
+      setSteps(['Loading photo'])
+      const out = await cleanScan(src, (st) => setSteps((x) => [...(x || []), st]), { mode })
+      setPages((p) => p.map((x) => (x.id === id ? { ...x, out } : x)))
+    }
+    setSteps(null)
   }
-  const pick = (e) => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => run(fr.result, false); fr.readAsDataURL(f) }
-  const save = async (print) => {
-    const a = await analyseImageSrc(out.src)
-    const d = new Date(now())
-    const f = await saveAnalysed({ ...a, lowRes: false, type: 'Scan', aiName: sample ? 'Leave application' : `Scanned page, ${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}`, category: sample ? 'Letters & forms' : 'Documents', colorPages: [] }, sample ? 'IMG_2041.jpg' : 'camera photo', 'scan')
+  const read = (files) => Promise.all([...files].map((f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f) })))
+  const onFiles = async (e) => { const srcs = await read(e.target.files || []); e.target.value = ''; if (srcs.length) process(srcs, false) }
+  const trySample = async () => {
+    const srcs = await Promise.all(SAMPLE_SCANS.map(async (u) => { const b = await (await fetch(base + u)).blob(); return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b) }) }))
+    process(srcs, true)
+  }
+  const redo = async (m) => {
+    setMode(m)
+    setSteps(['Re-cleaning pages'])
+    for (const pg of pages) { const out = await cleanScan(pg.src, null, { mode: m }); setPages((p) => p.map((x) => (x.id === pg.id ? { ...x, out } : x))) }
+    setSteps(null)
+  }
+  const done = pages.filter((p) => p.out)
+  const toPdf = async (print) => {
+    setSaving(true)
+    const blob = makePdf(done.map((p) => p.out))
+    const name = sample ? 'ECO101 exam paper' : `Scanned pages, ${new Date(now()).toLocaleDateString([], { day: 'numeric', month: 'short' })}`
+    const a = await analyseFile(new File([blob], 'scan.pdf', { type: 'application/pdf' }))
+    const f = await saveAnalysed({ ...a, type: 'PDF', aiName: name, category: sample ? 'Study' : 'Documents' }, `${done.length} phone photo${done.length > 1 ? 's' : ''}`, 'scan')
+    await putBlob(f.id, blob)
+    setSaving(false)
+    if (print === 'download') { const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = name.replace(/[^\w\- ]+/g, '') + '.pdf'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); return }
     if (print) go('configure', { fileId: f.id }); else back()
   }
   return (
     <>
-      <AppBar title="Scan a page" onBack={back} />
-      <div className="body">
-        {!src && (
+      <AppBar title="Scan to PDF" onBack={back} />
+      <div className="body scan2">
+        {!pages.length && (
           <>
-            <label className="drop">
-              <input type="file" hidden accept="image/*" capture="environment" onChange={pick} />
-              <div style={{ color: 'var(--brand)', marginBottom: 6 }}><I n="scan" s={30} /></div>
-              <div className="bold">Take a photo of a page</div>
-              <div className="small muted">Crooked or shadowy is fine. AI straightens and cleans it.</div>
-            </label>
-            <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => run(samplePhoto(), true)}>Try a sample crooked photo</button>
+            <p className="small muted" style={{ marginBottom: 12 }}>Take or upload photos of paper pages. Crooked, folded or shadowy is fine. You get a clean, straight PDF.</p>
+            <div className="scan-opts">
+              <button onClick={() => camIn.current?.click()}><span className="so-ic"><I n="camera" s={28} /></span><b>Take a picture</b><span>Use the camera, one page at a time</span></button>
+              <button onClick={() => upIn.current?.click()}><span className="so-ic"><I n="upload" s={28} /></span><b>Upload photos</b><span>Pick one or more from your gallery</span></button>
+            </div>
+            <button className="btn ghost" style={{ marginTop: 12 }} onClick={trySample}><I n="spark" s={16} /> Try with 2 sample exam pages</button>
           </>
         )}
         {steps && <Analysing steps={steps} />}
-        {src && out && (
-          <>
-            <div className="ba">
-              <figure><img src={src} alt="Original" /><figcaption>Phone photo</figcaption></figure>
-              <figure><img src={out.src} alt="Cleaned" /><figcaption>AI clean scan</figcaption></figure>
+        {pages.map((p, i) => (
+          <div key={p.id} className="card scan-page">
+            <div className="between" style={{ marginBottom: 8 }}><b>Page {i + 1}</b>
+              <div className="row" style={{ gap: 6 }}>
+                {p.out && <div className="seg3 mini"><button className={view[p.id] !== 'before' ? 'on' : ''} onClick={() => setView((v) => ({ ...v, [p.id]: 'after' }))}>Clean</button><button className={view[p.id] === 'before' ? 'on' : ''} onClick={() => setView((v) => ({ ...v, [p.id]: 'before' }))}>Photo</button></div>}
+                <button className="back" title="Remove page" onClick={() => setPages((x) => x.filter((y) => y.id !== p.id))}><I n="x" s={14} /></button>
+              </div>
             </div>
-            <Alert tone="green" icon="spark">Straightened by {Math.abs(out.angle).toFixed(1)}°, cropped to the page, and background whitened.{sample && <> Named <b>“Leave application”</b>.</>}</Alert>
-            <div className="btns"><button className="btn ghost" onClick={() => save(false)}>Save to folder</button><button className="btn" onClick={() => save(true)}>Print it</button></div>
-            <button className="btn ghost sm" style={{ margin: '10px auto 0' }} onClick={() => { setSrc(null); setOut(null) }}>Scan another</button>
+            <div className="ba">
+              <figure><img src={p.src} alt="Phone photo" /><figcaption>Phone photo</figcaption></figure>
+              <figure className="clean">{p.out ? <img src={view[p.id] === 'before' ? p.src : p.out.src} alt="Clean page" /> : <div className="pf-busy"><span className="spin" /></div>}<figcaption>{view[p.id] === 'before' ? 'Phone photo' : 'Clean PDF page'}</figcaption></figure>
+            </div>
+            {p.out && !p.out.found && <p className="tiny" style={{ color: 'var(--amber)', marginTop: 6 }}>Could not find clear page edges, so the whole photo was used. Try a photo with some table showing around the page.</p>}
+          </div>
+        ))}
+        {done.length > 0 && !steps && (
+          <>
+            <Alert tone="green" icon="spark">{done.length} page{done.length > 1 ? 's' : ''} cleaned: edges found, angle flattened, shadows and folds removed, paper whitened.{sample && <> Named <b>“ECO101 exam paper”</b>.</>}</Alert>
+            <div className="card" style={{ padding: '10px 12px' }}>
+              <div className="between"><span className="small bold">Look</span><Chips value={mode} onChange={redo} options={[['colour', 'Keep ink colour'], ['bw', 'Black & white']]} /></div>
+            </div>
+            <div className="btns" style={{ marginBottom: 8 }}>
+              <button className="btn ghost sm" onClick={() => camIn.current?.click()}><I n="camera" s={15} /> Add a page</button>
+              <button className="btn ghost sm" onClick={() => upIn.current?.click()}><I n="upload" s={15} /> Upload more</button>
+            </div>
+            <button className="btn" disabled={saving} onClick={() => toPdf(true)}><I n="printer" s={16} /> Print this PDF</button>
+            <div className="btns" style={{ marginTop: 8 }}>
+              <button className="btn ghost sm" disabled={saving} onClick={() => toPdf(false)}>Save to my files</button>
+              <button className="btn ghost sm" disabled={saving} onClick={() => toPdf('download')}><I n="download" s={15} /> Download PDF</button>
+            </div>
           </>
         )}
+        <input ref={camIn} type="file" hidden accept="image/*" capture="environment" onChange={onFiles} />
+        <input ref={upIn} type="file" hidden accept="image/*" multiple onChange={onFiles} />
       </div>
     </>
   )

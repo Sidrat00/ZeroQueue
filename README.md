@@ -28,6 +28,7 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 - Built for shops whose printer is connected to their Wi-Fi router: the shop phone finds the printer on the shop Wi-Fi, prints a test page, and sends jobs straight to it. No PC or cable
 - Page-by-page preview before sending: every page as it will print (B/W shown in grey, skipped pages dimmed), with blank or near-edge pages flagged
 - Photobooth: original strip, grid, instant and film templates drawn in the app, frame colours and patterns, filters, caption and date, booth camera with countdown, and "add your own frame" for a PNG overlay. Prints two strips on one 4×6 sheet
+- Scan to PDF: take a picture or upload photos of paper pages. The app finds the page edges, flattens the angle (perspective warp), removes shadows and folds, whitens the paper and keeps pen colour (or black & white), then builds a clean multi-page A4 PDF to print, save or download. This is classic image processing that runs in your browser (edge detection, perspective correction, background normalisation), **not a trained AI model**. The two sample exam pages were photographed by the team; the student ID is blurred.
 - Profile pages for the customer (name, PIN change, stats, sign out) and the shopkeeper (owner, hours, weekly totals)
 - English / বাংলা switch in each profile (main screens are translated; deeper screens are still English in the prototype)
 - History sorted by the most recently shared file, grouped by day

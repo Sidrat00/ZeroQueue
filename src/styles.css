@@ -716,3 +716,15 @@ img.face.dim{filter:grayscale(1);opacity:.6}
 .pp-loading{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.35)}
 .pp-view-in .pp-page.big{max-width:none;width:100%}
 .pp-view{align-items:flex-start;overflow:auto;padding:14px 12px}
+
+/* scan to PDF */
+.scan-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.scan-opts button{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:20px 10px;border-radius:20px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.scan-opts b{font-size:14px;color:#0A0A0A}
+.scan-opts span:last-child{font-size:11.5px;color:var(--muted);line-height:1.35}
+.so-ic{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#536878,#2c3a45);color:#E5E4E2;display:grid;place-items:center}
+.scan2 .ba img{height:230px}
+.scan2 .ba .clean{display:flex;flex-direction:column}
+.scan2 .ba .clean .pf-busy{height:230px;padding:0}
+.seg3.mini{margin:0;padding:2px}
+.seg3.mini button{padding:4px 9px;font-size:11px}
