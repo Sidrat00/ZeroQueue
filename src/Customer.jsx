@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, updateJob, now, uid, taka, fmtTime, fmtDate, maskPhone, fileGone, DAY, STATUS, SHOP_ID, endConnections } from './store'
 import { APP_NAME, TAGLINE } from './config'
 import { Phone, AppBar, I, Pill, Alert, Chips, Stepper, Thumb, useJobWatcher, Countdown, MapPicker, mapsEmbed, mapsLink, LogoMark } from './ui'
-import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText, pagesToPrint } from './ai'
+import { analyseFile, analyseImageSrc, warningsFor, suggestSettings, quote, settingsText, pagesToPrint, renderPdfPage } from './ai'
+import { putBlob, getBlob } from './filestore'
 import { cleanScan, samplePhoto } from './scan'
 import { enhancePhoto, printLook, dpiOnA4 } from './enhance'
 import { Booth } from './booth'
@@ -457,6 +458,7 @@ function Upload({ go, back, cur }) {
       setSteps((x) => [...x, 'Naming and sorting'])
       await new Promise((r) => setTimeout(r, 350))
       const f = await saveAnalysed(a, file.name, 'upload')
+      if (a.type === 'PDF') await putBlob(f.id, file)
       go('configure', { fileId: f.id, shopId: cur.shopId })
     } catch (e) { console.error(e); setSteps(null); setErr('Could not read that file. Try a PDF or an image.') }
   }
@@ -835,6 +837,30 @@ function History({ go }) {
 }
 
 /* ---------------- page-by-page preview ---------------- */
+function SharpPage({ file, p, bw, out, flag, fallback }) {
+  const [src, setSrc] = useState(null)
+  const [busy, setBusy] = useState(true)
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      if (file.type === 'PDF') {
+        const blob = await getBlob(file.id)
+        if (blob) { try { const url = await renderPdfPage(file.id, blob, p, Math.round(320 * Math.min(3, (window.devicePixelRatio || 1) * 1.5))); if (live) setSrc(url) } catch { /* keep fallback */ } }
+      } else if (file.preview) { if (live) setSrc(file.preview) }
+      if (live) setBusy(false)
+    })()
+    return () => { live = false }
+  }, [file.id, file.type, file.preview, p])
+  return (
+    <div className={'pp-page big' + (out ? ' out' : '') + (flag && !out ? ' warn' : '')}>
+      <img src={src || fallback} alt={'Page ' + p} style={{ ...(bw ? { filter: 'grayscale(1)' } : {}), ...(!src ? { filter: (bw ? 'grayscale(1) ' : '') + 'blur(1.5px)' } : {}) }} />
+      {busy && <span className="pp-loading"><span className="spin" /></span>}
+      {out && <span className="pp-skip">Not printed</span>}
+      {!out && flag && <span className="pp-flag"><I n="warn" s={11} /> {flag}</span>}
+    </div>
+  )
+}
+
 function PagePreview({ file, st, range }) {
   const [open, setOpen] = useState(null)
   const sett = range === 'all' ? { ...st, from: undefined, to: undefined } : st
@@ -870,7 +896,7 @@ function PagePreview({ file, st, range }) {
         <div className="pp-view" onClick={() => setOpen(null)}>
           <div onClick={(e) => e.stopPropagation()} className="pp-view-in">
             <div className="between" style={{ marginBottom: 8 }}><b>Page {open} of {file.pages}</b><button className="back" onClick={() => setOpen(null)} aria-label="Close"><I n="x" s={16} /></button></div>
-            {page(open, true)}
+            <SharpPage key={open} file={file} p={open} bw={bw} out={!printing.includes(open)} flag={issue(open)} fallback={thumbs[open - 1]} />
             <div className="btns" style={{ marginTop: 10 }}>
               <button className="btn ghost sm" disabled={open <= 1} onClick={() => setOpen(open - 1)}>Previous</button>
               <button className="btn ghost sm" disabled={open >= thumbs.length} onClick={() => setOpen(open + 1)}>Next</button>

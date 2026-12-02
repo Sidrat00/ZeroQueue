@@ -713,3 +713,6 @@ img.face.dim{filter:grayscale(1);opacity:.6}
 .wp-now{display:flex;align-items:center;gap:10px;background:#f1f2f3;border-radius:14px;padding:10px}
 .wp-ic{width:42px;height:42px;border-radius:12px;background:#0A0A0A;color:#E5E4E2;display:grid;place-items:center;flex:none}
 .wp-ic.sm{width:34px;height:34px;border-radius:10px}
+.pp-loading{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.35)}
+.pp-view-in .pp-page.big{max-width:none;width:100%}
+.pp-view{align-items:flex-start;overflow:auto;padding:14px 12px}

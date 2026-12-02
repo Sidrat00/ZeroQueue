@@ -12,6 +12,20 @@ function loadPdfjs() {
 
 const MAX_RENDER = 40
 
+const docCache = new Map()
+export async function renderPdfPage(key, blob, pageNo, width) {
+  const pdfjs = await loadPdfjs()
+  if (!docCache.has(key)) docCache.set(key, pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise)
+  const doc = await docCache.get(key)
+  const page = await doc.getPage(pageNo)
+  const v1 = page.getViewport({ scale: 1 })
+  const vp = page.getViewport({ scale: width / v1.width })
+  const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height)
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height)
+  await page.render({ canvasContext: ctx, viewport: vp, canvas: c }).promise
+  return c.toDataURL('image/png')
+}
+
 function pixelStats(ctx, w, h) {
   const { data } = ctx.getImageData(0, 0, w, h)
   let ink = 0, colour = 0, edgeInk = 0
