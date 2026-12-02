@@ -1102,6 +1102,52 @@ function Profile() {
 }
 
 /* ---------------- scan ---------------- */
+function ScanCam({ onDone, onFail }) {
+  const vid = useRef()
+  const [stream, setStream] = useState(null)
+  const [shots, setShots] = useState([])
+  const [flash, setFlash] = useState(false)
+  useEffect(() => {
+    let s, dead = false
+    ;(async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera')
+        s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+        if (dead) { s.getTracks().forEach((t) => t.stop()); return }
+        setStream(s)
+      } catch { if (!dead) onFail() }
+    })()
+    return () => { dead = true; s?.getTracks().forEach((t) => t.stop()) }
+  }, [onFail])
+  useEffect(() => { if (vid.current && stream) { vid.current.srcObject = stream; vid.current.play?.().catch(() => {}) } }, [stream])
+  const snap = () => {
+    const v = vid.current
+    if (!v || !v.videoWidth) return
+    const c = document.createElement('canvas')
+    c.width = v.videoWidth; c.height = v.videoHeight
+    c.getContext('2d').drawImage(v, 0, 0)
+    setShots((x) => [...x, c.toDataURL('image/jpeg', 0.92)])
+    setFlash(true); setTimeout(() => setFlash(false), 180)
+  }
+  return (
+    <div className="scancam">
+      <div className="sc-view">
+        <video ref={vid} playsInline muted autoPlay />
+        <div className="sc-guide" />
+        {flash && <div className="sc-flash" />}
+        {!stream && <div className="sc-wait"><span className="spin" /> Opening camera…</div>}
+        <div className="sc-tip">Fit the page inside the frame. Some table around it is fine.</div>
+      </div>
+      <div className="sc-bar">
+        <button className="sc-side" onClick={() => onDone([])}>Cancel</button>
+        <button className="sc-shutter" aria-label="Take picture" disabled={!stream} onClick={snap}><span /></button>
+        <button className="sc-side" disabled={!shots.length} onClick={() => onDone(shots)}>{shots.length ? `Done (${shots.length})` : 'Done'}</button>
+      </div>
+      {shots.length > 0 && <div className="sc-thumbs">{shots.map((u, i) => <img key={i} src={u} alt={`Page ${i + 1}`} />)}<span className="tiny">{shots.length} page{shots.length > 1 ? 's' : ''} taken. Take another page or tap Done.</span></div>}
+    </div>
+  )
+}
+
 function Scan({ back, go }) {
   const [pages, setPages] = useState([]) // { id, src, out, busy }
   const [mode, setMode] = useState('colour')
@@ -1110,6 +1156,11 @@ function Scan({ back, go }) {
   const [view, setView] = useState({})
   const [saving, setSaving] = useState(false)
   const camIn = useRef(), upIn = useRef()
+  const [cam, setCam] = useState(false)
+  const [camMsg, setCamMsg] = useState('')
+  const openCam = () => { setCamMsg(''); setCam(true) }
+  const camFail = useCallback(() => { setCam(false); setCamMsg('Camera not allowed, so we opened your files instead.'); camIn.current?.click() }, [])
+  const camDone = (shots) => { setCam(false); if (shots.length) process(shots, false) }
   const process = async (srcs, isSample) => {
     if (isSample) setSample(true)
     for (const src of srcs) {
@@ -1153,12 +1204,14 @@ function Scan({ back, go }) {
           <>
             <p className="small muted" style={{ marginBottom: 12 }}>Take or upload photos of paper pages. Crooked, folded or shadowy is fine. You get a clean, straight PDF.</p>
             <div className="scan-opts">
-              <button onClick={() => camIn.current?.click()}><span className="so-ic"><I n="camera" s={28} /></span><b>Take a picture</b><span>Use the camera, one page at a time</span></button>
+              <button onClick={openCam}><span className="so-ic"><I n="camera" s={28} /></span><b>Take a picture</b><span>Opens the camera. Take as many pages as you like</span></button>
               <button onClick={() => upIn.current?.click()}><span className="so-ic"><I n="upload" s={28} /></span><b>Upload photos</b><span>Pick one or more from your gallery</span></button>
             </div>
             <button className="btn ghost" style={{ marginTop: 12 }} onClick={trySample}><I n="spark" s={16} /> Try with 2 sample exam pages</button>
           </>
         )}
+        {cam && <ScanCam onDone={camDone} onFail={camFail} />}
+        {camMsg && <p className="tiny" style={{ color: 'var(--amber)', margin: '8px 0' }}>{camMsg}</p>}
         {steps && <Analysing steps={steps} />}
         {pages.map((p, i) => (
           <div key={p.id} className="card scan-page">
@@ -1182,7 +1235,7 @@ function Scan({ back, go }) {
               <div className="between"><span className="small bold">Look</span><Chips value={mode} onChange={redo} options={[['colour', 'Keep ink colour'], ['bw', 'Black & white']]} /></div>
             </div>
             <div className="btns" style={{ marginBottom: 8 }}>
-              <button className="btn ghost sm" onClick={() => camIn.current?.click()}><I n="camera" s={15} /> Add a page</button>
+              <button className="btn ghost sm" onClick={openCam}><I n="camera" s={15} /> Add a page</button>
               <button className="btn ghost sm" onClick={() => upIn.current?.click()}><I n="upload" s={15} /> Upload more</button>
             </div>
             <button className="btn" disabled={saving} onClick={() => toPdf(true)}><I n="printer" s={16} /> Print this PDF</button>
