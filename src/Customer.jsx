@@ -1224,9 +1224,10 @@ function Scan({ back, go }) {
               </div>
             </div>
             <div className="ba">
-              <figure><img src={p.src} alt="Phone photo" /><figcaption>Phone photo</figcaption></figure>
-              <figure className="clean" onClick={() => p.out && view[p.id] !== 'before' && (setZoom(false), setPv(done.indexOf(p)))} style={{ cursor: p.out ? 'zoom-in' : undefined }}>{p.out ? <img src={view[p.id] === 'before' ? p.src : p.out.src} alt="Clean page" /> : <div className="pf-busy"><span className="spin" /></div>}<figcaption>{view[p.id] === 'before' ? 'Phone photo' : <>Clean PDF page{p.out && <span className="tiny"> · tap to view</span>}</>}</figcaption></figure>
+              <figure onClick={() => p.out && (setZoom(false), setPv(done.indexOf(p)))} style={{ cursor: p.out ? 'zoom-in' : undefined }}><img src={p.src} alt="Phone photo" /><figcaption>Phone photo</figcaption></figure>
+              <figure className="clean" onClick={() => p.out && view[p.id] !== 'before' && (setZoom(false), setPv(done.indexOf(p)))} style={{ cursor: p.out ? 'zoom-in' : undefined }}>{p.out ? <img src={view[p.id] === 'before' ? p.src : p.out.src} alt="Clean page" /> : <div className="pf-busy"><span className="spin" /></div>}<figcaption>{view[p.id] === 'before' ? 'Phone photo' : <>Clean PDF page</>}</figcaption></figure>
             </div>
+            {p.out && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => { setZoom(false); setPv(done.indexOf(p)) }}><I n="eye" s={15} /> See page {i + 1} full size</button>}
             {p.out && !p.out.found && <p className="tiny" style={{ color: 'var(--amber)', marginTop: 6 }}>Could not find clear page edges, so the whole photo was used. Try a photo with some table showing around the page.</p>}
           </div>
         ))}
