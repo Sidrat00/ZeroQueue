@@ -172,23 +172,37 @@ export async function cleanScan(src, onStep, { mode = 'colour' } = {}) {
     const dil = filter2(ch, OW, OH, K, Math.max), clo = filter2(dil, OW, OH, K, Math.min)
     return boxSmooth(clo, OW, OH, 4)
   })
-  onStep?.(mode === 'bw' ? 'Making it black and white' : 'Whitening the paper, keeping ink colour'); await tick()
-  const curve = (t) => (t > 0.8 ? 1 : Math.max(0, Math.pow((t - 0.18) / 0.62, 1.35)))
-  for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
-    const i = (y * OW + x) * 4, j = y * OW + x
-    if (off[j]) { o[i] = o[i + 1] = o[i + 2] = 255; continue }
-    const n = [0, 0, 0]
-    for (let c = 0; c < 3; c++) n[c] = Math.min(1.2, o[i + c] / Math.max(40, bgc[c][j]))
-    if (mode === 'bw') { const v = curve(0.3 * n[0] + 0.59 * n[1] + 0.11 * n[2]) * 255; o[i] = o[i + 1] = o[i + 2] = v }
-    else {
-      const l = 0.3 * n[0] + 0.59 * n[1] + 0.11 * n[2], lc = curve(l)
-      const chroma = Math.max(n[0], n[1], n[2]) - Math.min(n[0], n[1], n[2])
-      if (chroma > 0.16 && l < 0.85) { for (let c = 0; c < 3; c++) o[i + c] = Math.min(255, curve(n[c] * 0.96) * 255) } // coloured ink
-      else o[i] = o[i + 1] = o[i + 2] = lc * 255
-    }
+  // paper-normalised colour (1 = paper white)
+  const N = [0, 1, 2].map(() => new Float32Array(OW * OH))
+  for (let j = 0; j < OW * OH; j++) for (let c = 0; c < 3; c++) N[c][j] = off[j] ? 1 : Math.min(1.2, o[j * 4 + c] / Math.max(40, bgc[c][j]))
+  const mg = Math.round(OW * 0.008)
+  for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) if (x < mg || y < mg || x >= OW - mg || y >= OH - mg) { const j = y * OW + x; N[0][j] = N[1][j] = N[2][j] = 1 }
+  onStep?.('Straightening bent and folded lines'); await tick()
+  const field = lineField(N, OW, OH)
+  onStep?.(mode === 'bw' ? 'Sharpening every letter (black and white)' : 'Sharpening every letter, keeping ink colour'); await tick()
+  // final page at 200 DPI A4 width; ink edges are redrawn with a steep curve so letters come out crisp
+  const FW = 1654, zs = FW / OW, FH = Math.round(OH * zs)
+  const fin = document.createElement('canvas'); fin.width = FW; fin.height = FH
+  const fx = fin.getContext('2d'), fd = fx.createImageData(FW, FH), f = fd.data
+  const samp = (A, x, y) => {
+    if (x < 0 || y < 0 || x > OW - 1.001 || y > OH - 1.001) return 1
+    const x0 = x | 0, y0 = y | 0, ax = x - x0, ay = y - y0, k = y0 * OW + x0
+    return (A[k] * (1 - ax) + A[k + 1] * ax) * (1 - ay) + (A[k + OW] * (1 - ax) + A[k + OW + 1] * ax) * ay
   }
-  ox.putImageData(od, 0, 0)
-  return { src: out.toDataURL('image/jpeg', 0.88), width: OW, height: OH, found, corners: quad }
+  const sig = (l) => 1 / (1 + Math.exp(-(l - 0.62) / 0.045))
+  for (let Y = 0; Y < FH; Y++) for (let X = 0; X < FW; X++) {
+    const x = X / zs, y0 = Y / zs, y = y0 + field(x, y0)
+    const r = samp(N[0], x, y), g = samp(N[1], x, y), b = samp(N[2], x, y)
+    const l = 0.3 * r + 0.59 * g + 0.11 * b, paper = sig(l), q = (Y * FW + X) * 4
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b)
+    if (mode !== 'bw' && chroma > 0.14 && l < 0.88) {
+      const mx = Math.max(r, g, b, 0.01), a = 1 - 1 / (1 + Math.exp(-(l - 0.72) / 0.05))
+      for (let c = 0; c < 3; c++) { const col = Math.min(1, Math.max(0, ([r, g, b][c] / mx) * 0.85)); f[q + c] = 255 * (1 - a * (1 - col)) }
+    } else { const v = 18 + 237 * paper; f[q] = f[q + 1] = f[q + 2] = v }
+    f[q + 3] = 255
+  }
+  fx.putImageData(fd, 0, 0)
+  return { src: fin.toDataURL('image/jpeg', 0.9), width: FW, height: FH, found, corners: quad }
 }
 
 function filter1(src, w, h, r, fn, horiz) {
@@ -257,3 +271,63 @@ export function makePdf(pages) {
 }
 
 export const SAMPLE_SCANS = ['samples/exam-page-1.jpg', 'samples/exam-page-2.jpg']
+
+// Bent and folded pages make text lines wave up and down across the page. Cut the page into
+// vertical strips, find how far each strip's lines sit above or below its neighbour's (by
+// lining up their ink profiles), and return a smooth vertical-shift field that flattens them.
+function lineField(N, W, H) {
+  const S = 22, sw = Math.floor(W / S), STEP = 90, WIN = 160, R = 12
+  const ink = new Float32Array(W * H)
+  for (let j = 0; j < W * H; j++) { const l = 0.3 * N[0][j] + 0.59 * N[1][j] + 0.11 * N[2][j]; ink[j] = l < 0.72 ? 0.72 - l : 0 }
+  const prof = []
+  for (let s = 0; s < S; s++) {
+    const p = new Float32Array(H)
+    for (let y = 0; y < H; y++) { let t = 0; for (let x = s * sw; x < (s + 1) * sw; x++) t += ink[y * W + x]; p[y] = t }
+    const q = new Float32Array(H)
+    for (let y = 0; y < H; y++) { let t = 0, n = 0; for (let k = -2; k <= 2; k++) if (y + k >= 0 && y + k < H) { t += p[y + k]; n++ } q[y] = t / n }
+    prof.push(q)
+  }
+  const B = Math.ceil(H / STEP) + 1
+  const D = [] // D[s][b]: shift from strip s to s+1 at band b
+  for (let s = 0; s < S - 1; s++) {
+    const a = prof[s], c = prof[s + 1], row = new Float32Array(B).fill(NaN)
+    for (let b = 0; b < B; b++) {
+      const yc = b * STEP, y0 = Math.max(R, yc - WIN), y1 = Math.min(H - R - 1, yc + WIN)
+      if (y1 - y0 < 40) continue
+      let ea = 0, ec = 0
+      for (let y = y0; y < y1; y++) { ea += a[y] * a[y]; ec += c[y] * c[y] }
+      if (ea < 40 || ec < 40) continue
+      const sc = []
+      for (let d = -R; d <= R; d++) { let t = 0; for (let y = y0; y < y1; y++) t += a[y] * c[y + d]; sc.push(t) }
+      let bi = 0; for (let k = 1; k < sc.length; k++) if (sc[k] > sc[bi]) bi = k
+      const mean = sc.reduce((x, y) => x + y, 0) / sc.length
+      if (sc[bi] < mean * 1.15 || bi === 0 || bi === sc.length - 1) continue
+      const l = sc[bi - 1], m = sc[bi], r = sc[bi + 1], den = l - 2 * m + r
+      row[b] = bi - R + (den < 0 ? (0.5 * (l - r)) / den : 0)
+    }
+    // fill gaps (blank areas) from the nearest good bands, then smooth
+    const good = []; for (let b = 0; b < B; b++) if (!Number.isNaN(row[b])) good.push(b)
+    for (let b = 0; b < B; b++) if (Number.isNaN(row[b])) {
+      if (!good.length) { row[b] = 0; continue }
+      let lo = -1, hi = -1; for (const g of good) { if (g < b) lo = g; else if (hi < 0) hi = g }
+      row[b] = lo < 0 ? row[hi] : hi < 0 ? row[lo] : row[lo] + ((row[hi] - row[lo]) * (b - lo)) / (hi - lo)
+    }
+    const sm = new Float32Array(B)
+    for (let b = 0; b < B; b++) { const v = [row[Math.max(0, b - 1)], row[b], row[Math.min(B - 1, b + 1)]].sort((x, y) => x - y); sm[b] = v[1] }
+    D.push(sm)
+  }
+  // also smooth each band across neighbouring strip pairs
+  for (let b = 0; b < B; b++) {
+    const v = D.map((r) => r[b])
+    for (let s = 0; s < S - 1; s++) D[s][b] = (v[Math.max(0, s - 1)] + 2 * v[s] + v[Math.min(S - 2, s + 1)]) / 4
+  }
+  const C = S >> 1, OFF = Array.from({ length: S }, () => new Float32Array(B))
+  for (let s = C + 1; s < S; s++) for (let b = 0; b < B; b++) OFF[s][b] = OFF[s - 1][b] + D[s - 1][b]
+  for (let s = C - 1; s >= 0; s--) for (let b = 0; b < B; b++) OFF[s][b] = OFF[s + 1][b] - D[s][b]
+  return (x, y) => {
+    let u = x / sw - 0.5; if (u < 0) u = 0; if (u > S - 1) u = S - 1
+    let v = y / STEP; if (v > B - 1) v = B - 1
+    const s0 = Math.min(S - 2, u | 0), b0 = Math.min(B - 2, v | 0), au = u - s0, av = v - b0
+    return (OFF[s0][b0] * (1 - au) + OFF[s0 + 1][b0] * au) * (1 - av) + (OFF[s0][b0 + 1] * (1 - au) + OFF[s0 + 1][b0 + 1] * au) * av
+  }
+}

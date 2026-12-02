@@ -1155,6 +1155,8 @@ function Scan({ back, go }) {
   const [sample, setSample] = useState(false)
   const [view, setView] = useState({})
   const [saving, setSaving] = useState(false)
+  const [pv, setPv] = useState(null) // page index in full preview
+  const [zoom, setZoom] = useState(false)
   const camIn = useRef(), upIn = useRef()
   const [cam, setCam] = useState(false)
   const [camMsg, setCamMsg] = useState('')
@@ -1223,7 +1225,7 @@ function Scan({ back, go }) {
             </div>
             <div className="ba">
               <figure><img src={p.src} alt="Phone photo" /><figcaption>Phone photo</figcaption></figure>
-              <figure className="clean">{p.out ? <img src={view[p.id] === 'before' ? p.src : p.out.src} alt="Clean page" /> : <div className="pf-busy"><span className="spin" /></div>}<figcaption>{view[p.id] === 'before' ? 'Phone photo' : 'Clean PDF page'}</figcaption></figure>
+              <figure className="clean" onClick={() => p.out && view[p.id] !== 'before' && (setZoom(false), setPv(done.indexOf(p)))} style={{ cursor: p.out ? 'zoom-in' : undefined }}>{p.out ? <img src={view[p.id] === 'before' ? p.src : p.out.src} alt="Clean page" /> : <div className="pf-busy"><span className="spin" /></div>}<figcaption>{view[p.id] === 'before' ? 'Phone photo' : <>Clean PDF page{p.out && <span className="tiny"> · tap to view</span>}</>}</figcaption></figure>
             </div>
             {p.out && !p.out.found && <p className="tiny" style={{ color: 'var(--amber)', marginTop: 6 }}>Could not find clear page edges, so the whole photo was used. Try a photo with some table showing around the page.</p>}
           </div>
@@ -1238,12 +1240,27 @@ function Scan({ back, go }) {
               <button className="btn ghost sm" onClick={openCam}><I n="camera" s={15} /> Add a page</button>
               <button className="btn ghost sm" onClick={() => upIn.current?.click()}><I n="upload" s={15} /> Upload more</button>
             </div>
-            <button className="btn" disabled={saving} onClick={() => toPdf(true)}><I n="printer" s={16} /> Print this PDF</button>
+            <button className="btn ghost" style={{ marginBottom: 8 }} onClick={() => { setZoom(false); setPv(0) }}><I n="eye" s={16} /> Preview the finished PDF</button>
+            <button className="btn" disabled={saving} onClick={() => { setZoom(false); setPv(0) }}><I n="printer" s={16} /> Print this PDF</button>
             <div className="btns" style={{ marginTop: 8 }}>
               <button className="btn ghost sm" disabled={saving} onClick={() => toPdf(false)}>Save to my files</button>
               <button className="btn ghost sm" disabled={saving} onClick={() => toPdf('download')}><I n="download" s={15} /> Download PDF</button>
             </div>
           </>
+        )}
+        {pv !== null && done[pv] && (
+          <div className="pp-view scan-pv" onClick={() => setPv(null)}>
+            <div onClick={(e) => e.stopPropagation()} className="pp-view-in">
+              <div className="between" style={{ marginBottom: 6 }}><b>PDF page {pv + 1} of {done.length}</b><button className="back" onClick={() => setPv(null)} aria-label="Close"><I n="x" s={16} /></button></div>
+              <p className="tiny muted" style={{ margin: '0 0 8px' }}>This is exactly what goes to the printer: A4, straightened, shadows and folds removed. {zoom ? 'Scroll to move around.' : 'Tap the page to zoom in.'}</p>
+              <div className={'spv-page' + (zoom ? ' zoom' : '')} onClick={() => setZoom(!zoom)}><img src={done[pv].out.src} alt={`PDF page ${pv + 1}`} /></div>
+              <div className="btns" style={{ marginTop: 10 }}>
+                <button className="btn ghost sm" disabled={pv <= 0} onClick={() => { setZoom(false); setPv(pv - 1) }}>Previous</button>
+                <button className="btn ghost sm" disabled={pv >= done.length - 1} onClick={() => { setZoom(false); setPv(pv + 1) }}>Next</button>
+              </div>
+              <button className="btn" style={{ marginTop: 8 }} disabled={saving} onClick={() => { setPv(null); toPdf(true) }}><I n="printer" s={16} /> Looks good, print {done.length} page{done.length > 1 ? 's' : ''}</button>
+            </div>
+          </div>
         )}
         <input ref={camIn} type="file" hidden accept="image/*" capture="environment" onChange={onFiles} />
         <input ref={upIn} type="file" hidden accept="image/*" multiple onChange={onFiles} />
