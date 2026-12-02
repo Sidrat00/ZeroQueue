@@ -25,20 +25,9 @@ function boxBlur(src, w, h) {
   return a
 }
 
-function levels(d) {
-  // per-channel 0.5% / 99.5% stretch
-  const lo = [], hi = []
-  for (let ch = 0; ch < 3; ch++) {
-    const hist = new Uint32Array(256); for (let i = ch; i < d.length; i += 4) hist[d[i]]++
-    const total = d.length / 4; let acc = 0, l = 0, h = 255
-    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > total * 0.005) { l = v; break } }
-    acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > total * 0.005) { h = v; break } }
-    lo.push(l); hi.push(Math.max(h, l + 30))
-  }
-  return { lo, hi }
-}
-
-export async function enhancePhoto(src, maxSide = 1100) {
+// Print-match: upscale, a light sharpen, and the exact inverse of the printer's dulling
+// (see printLook), so the photo on paper ends up looking like the original on screen.
+export async function enhancePhoto(src, { paper = 'plain' } = {}, maxSide = 1100) {
   const im = await load(src)
   const scale = Math.min(2, maxSide / Math.max(im.width, im.height))
   const w = Math.round(im.width * Math.max(1, scale)), h = Math.round(im.height * Math.max(1, scale))
@@ -47,22 +36,21 @@ export async function enhancePhoto(src, maxSide = 1100) {
   ctx.drawImage(im, 0, 0, w, h)
   const img = ctx.getImageData(0, 0, w, h), d = img.data
   const blur = boxBlur(d, w, h)
-  const { lo, hi } = levels(d)
+  const { sat, lift, top } = PRINT[paper] || PRINT.plain
   for (let i = 0; i < d.length; i += 4) {
-    let r = d[i], g = d[i + 1], b = d[i + 2]
-    // unsharp mask
-    r += (r - blur[i]) * 0.9; g += (g - blur[i + 1]) * 0.9; b += (b - blur[i + 2]) * 0.9
-    // auto levels
-    r = (r - lo[0]) * 255 / (hi[0] - lo[0]); g = (g - lo[1]) * 255 / (hi[1] - lo[1]); b = (b - lo[2]) * 255 / (hi[2] - lo[2])
-    // colour restore (saturation) + gentle contrast curve
+    // light sharpen only, to undo the softness of upscaling
+    let r = d[i] + (d[i] - blur[i]) * 0.35, g = d[i + 1] + (d[i + 1] - blur[i + 1]) * 0.35, b = d[i + 2] + (d[i + 2] - blur[i + 2]) * 0.35
+    // undo print dulling: inverse tone curve, then inverse saturation loss
+    r = (r - lift) / top; g = (g - lift) / top; b = (b - lift + 2) / (top - 0.02)
     const y = 0.299 * r + 0.587 * g + 0.114 * b
-    r = y + (r - y) * 1.22; g = y + (g - y) * 1.22; b = y + (b - y) * 1.22
-    r = 128 + (r - 128) * 1.06; g = 128 + (g - 128) * 1.06; b = 128 + (b - 128) * 1.06
+    r = y + (r - y) / sat; g = y + (g - y) / sat; b = y + (b - y) / sat
     d[i] = r; d[i + 1] = g; d[i + 2] = b
   }
   ctx.putImageData(img, 0, 0)
-  return { src: c.toDataURL('image/jpeg', 0.86), width: Math.round(im.width * 2), height: Math.round(im.height * 2) }
+  return { src: c.toDataURL('image/jpeg', 0.86) }
 }
+
+const PRINT = { plain: { sat: 0.78, lift: 22, top: 0.86 }, photo: { sat: 0.92, lift: 10, top: 0.94 } }
 
 // How a photo tends to come out of a shop printer: less saturated, lifted blacks,
 // dimmer whites on plain paper, and soft if the resolution is low.
@@ -78,7 +66,7 @@ export async function printLook(src, { soft = 0, paper = 'plain' } = {}, maxSide
     ctx.imageSmoothingEnabled = true; ctx.drawImage(t, 0, 0, w, h)
   } else ctx.drawImage(im, 0, 0, w, h)
   const img = ctx.getImageData(0, 0, w, h), d = img.data
-  const sat = paper === 'photo' ? 0.92 : 0.78, lift = paper === 'photo' ? 10 : 22, top = paper === 'photo' ? 0.94 : 0.86
+  const { sat, lift, top } = PRINT[paper] || PRINT.plain
   for (let i = 0; i < d.length; i += 4) {
     let r = d[i], g = d[i + 1], b = d[i + 2]
     const y = 0.299 * r + 0.587 * g + 0.114 * b

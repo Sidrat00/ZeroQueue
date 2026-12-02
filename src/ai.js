@@ -190,5 +190,5 @@ export function quote(a, st, rates) {
 export function settingsText(st) {
   const q = { normal: '', certificate: ' · certificate paper', photo: ' · photo paper', passport: ' · passport size', stamp: ' · stamp size' }[st.quality]
   const range = st.from || st.to ? ` · pages ${st.from || 1}–${st.to || 'end'}` : ''
-  return `${st.color === 'color' ? 'Colour' : 'B/W'} · ${st.sides === 'double' ? 'Double-sided' : 'Single-sided'} · ${st.copies} cop${st.copies > 1 ? 'ies' : 'y'} · ${st.paper}${q}${range}${st.skipBlank ? ' · blank pages skipped' : ''}${st.enhanced ? ' · AI-enhanced photo' : ''}`
+  return `${st.color === 'color' ? 'Colour' : 'B/W'} · ${st.sides === 'double' ? 'Double-sided' : 'Single-sided'} · ${st.copies} cop${st.copies > 1 ? 'ies' : 'y'} · ${st.paper}${q}${range}${st.skipBlank ? ' · blank pages skipped' : ''}${st.enhanced ? ' · photo print-matched' : ''}`
 }

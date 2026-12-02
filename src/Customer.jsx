@@ -518,7 +518,7 @@ function Configure({ back, reset, cur, user }) {
   const send = (force) => {
     if (force !== true && !known.includes(shopId)) { setCheck(true); return }
     const settings = range === 'all' ? { ...st, from: undefined, to: undefined } : st
-    const fileSnap = { name: file.aiName, type: file.type, pages: file.pages, colorPages: file.colorPages.length, blankPages: file.blankPages, thumb: st.enhanced && file.enhancedThumb ? file.enhancedThumb : file.thumb, enhanced: !!st.enhanced, warnings: warns.map((w) => w.text) }
+    const fileSnap = { name: file.aiName, type: file.type, pages: file.pages, colorPages: file.colorPages.length, blankPages: file.blankPages, thumb: file.thumb, enhanced: !!st.enhanced, warnings: warns.map((w) => w.text) }
     if (editing) {
       updateJob(editing.id, { settings, price: q.total, quote: q, status: 'sent', undoReason: null, file: fileSnap }, 'Customer edited and sent again')
       reset('job', { id: editing.id })
@@ -838,46 +838,47 @@ function PhotoFix({ file, on, setOn, paper }) {
   const autoRan = useRef(false)
   const run = useCallback(async () => {
     setBusy(true)
-    let enh = file.enhanced ? { src: file.enhanced, width: file.enhancedW, height: file.enhancedH } : null
-    if (!enh) {
-      await new Promise((r) => setTimeout(r, 60))
-      enh = await enhancePhoto(file.preview)
-      const scale = file.width / (await new Promise((res) => { const i = new Image(); i.onload = () => res(i.width); i.src = file.preview }))
-      enh = { ...enh, width: Math.round(file.width * 2), height: Math.round(file.height * 2), scale }
-      const thumb = await new Promise((res) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); const k = Math.min(1, 220 / Math.max(i.width, i.height)); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.75)) }; i.src = enh.src })
-      setState((s) => ({ files: s.files.map((f) => (f.id === file.id ? { ...f, enhanced: enh.src, enhancedW: enh.width, enhancedH: enh.height, enhancedThumb: thumb } : f)) }))
-    }
+    await new Promise((r) => setTimeout(r, 60))
+    const enh = await enhancePhoto(file.preview, { paper })
     const soft = file.lowRes ? Math.min(2.2, 900 / Math.min(file.width, file.height)) : 0
     const [before, after] = await Promise.all([printLook(file.preview, { soft, paper }), printLook(enh.src, { soft: 0, paper })])
-    setViews({ before, after, w: enh.width, h: enh.height })
+    setViews({ before, after, w: file.width * (file.lowRes ? 2 : 1), h: file.height * (file.lowRes ? 2 : 1) })
     setBusy(false)
   }, [file, paper])
-  useEffect(() => { if (file.lowRes && !autoRan.current) { autoRan.current = true; run().then(() => setOn(true)) } }, [file.lowRes]) // eslint-disable-line
+  useEffect(() => { if (!autoRan.current) { autoRan.current = true; run().then(() => { if (file.lowRes) setOn(true) }) } }, []) // eslint-disable-line
   useEffect(() => { if (views) run() }, [paper]) // eslint-disable-line
   const dpi0 = dpiOnA4(file.width, file.height)
+  const [show, setShow] = useState('compare')
   return (
     <div className="card photofix">
-      <div className="between"><h4 style={{ margin: 0 }}><I n="spark" s={16} /> Print preview</h4><span className="ai-tag"><I n="spark" s={11} /> AI ENHANCE</span></div>
-      <p className="tiny muted" style={{ margin: '4px 0 10px' }}>Photos come out of a shop printer duller and softer than on your screen. Compare how this one will look on paper, before and after the fix.</p>
-      {!views && !busy && <button className="btn" onClick={run}><I n="spark" s={16} /> Enhance and compare</button>}
-      {busy && !views && <div className="pf-busy"><span className="spin" /> Sharpening, upscaling and restoring colour…</div>}
+      <div className="between"><h4 style={{ margin: 0 }}><I n="spark" s={16} /> Print preview</h4><span className="ai-tag"><I n="spark" s={11} /> AI PRINT MATCH</span></div>
+      <p className="tiny muted" style={{ margin: '4px 0 10px' }}>Printers make photos duller and softer than on your screen. The fix adjusts the file so the printed photo looks like your original.</p>
+      {busy && !views && <div className="pf-busy"><span className="spin" /> Matching the print to your photo…</div>}
       {views && (
         <>
-          <div className="cmp" style={{ '--pos': pos + '%' }}>
-            <img src={views.before} alt="Printed as it is" />
-            <img className="cmp-after" src={views.after} alt="Printed after AI enhance" />
-            <div className="cmp-line"><span><I n="dir" s={14} /></span></div>
-            <span className="cmp-tag l">As it is</span><span className="cmp-tag r">AI enhanced</span>
-            <input type="range" min="0" max="100" value={pos} onChange={(e) => setPos(+e.target.value)} aria-label="Compare before and after" />
+          <div className="seg3">
+            <button className={show === 'compare' ? 'on' : ''} onClick={() => setShow('compare')}>On paper: before / after</button>
+            <button className={show === 'orig' ? 'on' : ''} onClick={() => setShow('orig')}>Your original</button>
           </div>
-          <p className="tiny muted" style={{ margin: '6px 2px 10px', textAlign: 'center' }}>Drag to compare. Both sides show the printed look on {paper === 'photo' ? 'photo' : 'plain'} paper.</p>
+          {show === 'compare' ? (
+            <div className="cmp" style={{ '--pos': pos + '%' }}>
+              <img src={views.before} alt="Printed as it is" />
+              <img className="cmp-after" src={views.after} alt="Printed with the fix" />
+              <div className="cmp-line"><span>⇆</span></div>
+              <span className="cmp-tag l">Printed as is</span><span className="cmp-tag r">Printed with fix</span>
+              <input type="range" min="0" max="100" value={pos} onChange={(e) => setPos(+e.target.value)} aria-label="Compare before and after" />
+            </div>
+          ) : (
+            <div className="cmp"><img src={file.preview} alt="Your original photo" /><span className="cmp-tag l">Original on screen</span></div>
+          )}
+          <p className="tiny muted" style={{ margin: '6px 2px 10px', textAlign: 'center' }}>{show === 'compare' ? `Drag to compare. "Printed with fix" should look like your original. Shown on ${paper === 'photo' ? 'photo' : 'plain'} paper.` : 'This is your photo on screen. Switch back to compare the printed results.'}</p>
           <div className="kv2">
-            <div><b>{file.width}×{file.height}</b><span>As it is · ≈{dpi0} DPI on A4</span></div>
-            <div><b>{views.w}×{views.h}</b><span>Enhanced · ≈{dpiOnA4(views.w, views.h)} DPI on A4</span></div>
+            <div><b>{file.width}×{file.height}</b><span>As is · ≈{dpi0} DPI on A4</span></div>
+            <div><b>{views.w}×{views.h}</b><span>With fix · ≈{dpiOnA4(views.w, views.h)} DPI on A4</span></div>
           </div>
           <div className="seg2">
-            <button className={on ? 'on' : ''} onClick={() => setOn(true)}><I n="check" s={14} /> Print enhanced{file.lowRes ? ' (recommended)' : ''}</button>
-            <button className={!on ? 'on' : ''} onClick={() => setOn(false)}>Print original</button>
+            <button className={on ? 'on' : ''} onClick={() => setOn(true)}><I n="check" s={14} /> Print with fix{file.lowRes ? ' (recommended)' : ''}</button>
+            <button className={!on ? 'on' : ''} onClick={() => setOn(false)}>Print as is</button>
           </div>
           {busy && <p className="tiny muted" style={{ marginTop: 6 }}>Updating preview…</p>}
         </>
