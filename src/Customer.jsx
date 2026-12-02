@@ -282,7 +282,7 @@ function Home({ go, user }) {
         {recent.length > 0 && <div className="section-t">{t('Your shops')}</div>}
         {recent.map((s) => (
           <button key={s.id} className="list-item" onClick={() => go('upload', { shopId: s.id })}>
-            <div className="avatar">{s.name[0]}</div>
+            <Avatar src={s.photo || demoAvatar(s.id)} name={s.name} size={44} />
             <div className="grow"><div className="bold ell">{s.name}</div><div className="small muted">{s.area} · <span className="stars">★ {s.rating}</span></div></div>
             {s.open ? <Pill tone="green">{t('Open')}</Pill> : <Pill tone="gray">{t('Closed')}</Pill>}
           </button>
@@ -352,7 +352,7 @@ function MapScreen({ go }) {
         <p className="tiny muted" style={{ margin: '-4px 2px 10px' }}>These shops, addresses and the map are made up for the demo. They are not real businesses. Shops appear as open while their on-duty switch is on.</p>
         {sorted.map((s) => (
           <button key={s.id} className="list-item" onClick={() => setSel(s.id)}>
-            <div className="avatar" style={{ background: s.open ? 'var(--shop-2)' : '#9aa5a1' }}>{s.name[0]}</div>
+            <Avatar src={s.photo || demoAvatar(s.id)} name={s.name} size={44} className={s.open ? '' : 'dim'} />
             <div className="grow">
               <div className="bold ell">{s.name}</div>
               <div className="small muted ell">{s.area} · <span className="stars">★ {s.rating}</span> ({s.ratings})</div>
@@ -527,7 +527,7 @@ function Configure({ back, reset, cur, user }) {
     const id = 'j-' + String(s.nextJob).padStart(4, '0')
     const job = {
       id, code: String(s.nextJob).padStart(4, '0'), shopId, mine: true, fileId: file.id,
-      customer: { name: user.name, phone: user.phone }, file: fileSnap, settings, price: q.total, quote: q,
+      customer: { name: user.name, phone: user.phone, photo: getState().user?.photo || null }, file: fileSnap, settings, price: q.total, quote: q,
       status: 'sent', createdAt: now(), log: [{ t: now(), label: 'Sent by customer' }],
     }
     setState({ jobs: [...s.jobs, job], nextJob: s.nextJob + 1 })
@@ -604,7 +604,7 @@ function Configure({ back, reset, cur, user }) {
               const p = quote(file, st, s.rates).total
               return (
                 <button key={s.id} className="list-item" disabled={!s.open} style={{ opacity: s.open ? 1 : 0.5 }} onClick={() => { setShopId(s.id); setPickShop(false) }}>
-                  <div className="avatar">{s.name[0]}</div>
+                  <Avatar src={s.photo || demoAvatar(s.id)} name={s.name} size={44} />
                   <div className="grow"><div className="bold ell">{s.name}</div><div className="small muted">{s.area} · <span className="stars">★ {s.rating}</span>{!s.open && ' · Closed'}</div></div>
                   <div className="bold">{taka(p)}</div>
                 </button>
@@ -651,7 +651,7 @@ function JobView({ cur, back, go }) {
             <div className="grow">
               <div className="bold">{job.file.name}</div>
               <div className="small muted">{settingsText(job.settings)}</div>
-              <div className="small muted" style={{ marginTop: 4 }}><I n="pin" s={12} /> {shop.name}</div>
+              <div className="row small muted" style={{ marginTop: 6, gap: 6 }}><Avatar src={shop.photo || demoAvatar(shop.id)} name={shop.name} size={24} /> {shop.name}{shop.owner ? ` · ${shop.owner}` : ''}</div>
             </div>
             <div className="bold">{taka(job.price)}</div>
           </div>
@@ -811,7 +811,7 @@ function History({ go }) {
               const s = shops.find((x) => x.id === j.shopId)
               return (
                 <button key={j.id} className="list-item" onClick={() => go('job', { id: j.id })}>
-                  <div className="avatar">{s.name[0]}</div>
+                  <Avatar src={s.photo || demoAvatar(s.id)} name={s.name} size={44} />
                   <div className="grow">
                     <div className="bold ell">{j.file.name}</div>
                     <div className="small muted ell">{s.name}</div>

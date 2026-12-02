@@ -621,3 +621,4 @@ img.profile-av{object-fit:cover;padding:0}
 .logo-mark svg{filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
 /* page header wordmark: light chrome on the dark page */
 header .logo,.top .logo,body>#root .logo:not(.screen .logo){background:linear-gradient(180deg,#ffffff 0%,#e3e6e9 35%,#9aa1a8 52%,#6f767d 58%,#d7dbdf 80%,#ffffff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+img.face.dim{filter:grayscale(1);opacity:.6}

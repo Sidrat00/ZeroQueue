@@ -81,7 +81,7 @@ function Queue({ onOpen }) {
   const done = today.filter((j) => ['paid', 'cancelled'].includes(j.status))
   const Row = (j) => (
     <button key={j.id} className="list-item" onClick={() => onOpen(j.id)}>
-      <div className="avatar">{j.customer.name[0]}</div>
+      <Avatar src={['paid', 'cancelled'].includes(j.status) ? null : j.customer.photo} name={j.customer.name} size={44} />
       <div className="grow">
         <div className="between"><span className="bold">{j.customer.name} <span className="muted">{maskPhone(j.customer.phone)}</span></span><span className="tiny muted">{fmtTime(j.createdAt)}</span></div>
         <div className="small ell">{j.file.name} · {j.file.pages}p</div>
@@ -150,7 +150,7 @@ function JobDetail({ id, onBack }) {
   const t = useT('shop')
   const conn = useStore((s) => (s.connections || []).find((c) => c.shopId === SHOP_ID && c.customer.phone === job?.customer.phone && c.status === 'accepted'))
   if (!job) return null
-  const custPhoto = conn?.photo && !['paid', 'cancelled'].includes(job.status) ? conn.photo : null
+  const custPhoto = ['paid', 'cancelled'].includes(job.status) ? null : (job.customer.photo || conn?.photo || null)
   const method = picked || job.paymentChoice || null
   const gone = fileGone(job)
   const print = () => {
@@ -224,7 +224,7 @@ function JobDetail({ id, onBack }) {
             {job.paymentChoice === 'cash' && <Alert tone="blue" icon="info">Customer will pay cash at the counter.</Alert>}
             {!job.paymentChoice && <p className="small muted" style={{ marginBottom: 8 }}>The customer hasn't picked a payment method yet. You can still take cash.</p>}
             <Chips value={method} onChange={setMethod} options={[['cash', 'Cash'], ['bkash', 'bKash']]} />
-            <button className="btn shop" style={{ marginTop: 10 }} disabled={!method} onClick={() => { updateJob(job.id, { status: 'paid', paidAt: now(), payment: method }, `Payment confirmed (${method === 'bkash' ? 'bKash' : 'cash'}) and saved to ledger`); endConnections((c) => c.shopId === SHOP_ID && c.customer.phone === job.customer.phone, 'paid') }}>{t('Confirm payment')}</button>
+            <button className="btn shop" style={{ marginTop: 10 }} disabled={!method} onClick={() => { updateJob(job.id, { status: 'paid', paidAt: now(), payment: method, customer: { ...job.customer, photo: null } }, `Payment confirmed (${method === 'bkash' ? 'bKash' : 'cash'}) and saved to ledger`); endConnections((c) => c.shopId === SHOP_ID && c.customer.phone === job.customer.phone, 'paid') }}>{t('Confirm payment')}</button>
           </div>
         )}
         {job.status === 'paid' && (
