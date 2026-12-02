@@ -23,6 +23,12 @@ const checkVersion = async () => {
 checkVersion()
 setInterval(checkVersion, 60000)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion() })
+{
+  const app = new URLSearchParams(location.search).get('app')
+  const link = document.createElement('link'); link.rel = 'manifest'
+  link.href = app === 'shop' ? './manifest-shop.webmanifest' : './manifest-customer.webmanifest'
+  document.head.appendChild(link)
+}
 const tag = document.createElement('div')
 tag.className = 'build-tag'
 tag.textContent = 'v ' + __BUILD__

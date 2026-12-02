@@ -769,3 +769,13 @@ img.face.dim{filter:grayscale(1);opacity:.6}
 .bk-demo{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
 .bk-demo button{border:1px solid #e7c6d6;background:#fff;border-radius:99px;padding:3px 9px;font-size:11.5px;cursor:pointer}
 .bk-demo button.on{background:#e2136e;color:#fff;border-color:#e2136e}
+
+/* stand-alone app links (?app=customer / ?app=shop): the phone app fills the screen */
+body.app-only{background:var(--bg)}
+body.app-only .stage.solo{padding:0;margin:0;display:block;min-height:0}
+body.app-only .phone{width:100vw;height:100dvh;max-width:none;border-radius:0;padding:0;box-shadow:none;background:none}
+body.app-only .screen{border-radius:0}
+body.app-only .statusbar{display:none}
+body.app-only .shopapp .appbar{padding-top:max(12px, env(safe-area-inset-top))}
+body.app-only .build-tag{bottom:auto;top:2px}
+@media (min-width:600px){ body.app-only .phone{width:430px;margin:0 auto;box-shadow:0 0 0 1px rgba(0,0,0,.08)} body.app-only{background:#e9ebee} }

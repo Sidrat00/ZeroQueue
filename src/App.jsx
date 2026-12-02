@@ -40,7 +40,20 @@ function Guide() {
   )
 }
 
+// ?app=customer or ?app=shop: just that phone app, full screen, installable to the home screen
+const APP_ONLY = new URLSearchParams(location.search).get('app')
+
 export default function App() {
+  if (APP_ONLY === 'customer' || APP_ONLY === 'shop') return <AppOnly side={APP_ONLY} />
+  return <Demo />
+}
+
+function AppOnly({ side }) {
+  useEffect(() => { document.body.classList.add('app-only'); document.title = side === 'shop' ? 'ZeroQueue Shop' : 'ZeroQueue' }, [side])
+  return <main className="stage solo">{side === 'shop' ? <Shop /> : <Customer />}</main>
+}
+
+function Demo() {
   const wide = useWide()
   const [view, setView] = useState(() => (location.hash === '#shop' ? 'shop' : location.hash === '#customer' ? 'customer' : 'both'))
   useEffect(() => { history.replaceState(null, '', view === 'both' ? location.pathname : '#' + view) }, [view])

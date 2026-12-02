@@ -8,6 +8,12 @@ ZeroQueue connects customers with neighbourhood print and photocopy shops in Ban
 
 **Live prototype:** https://sidrat00.github.io/ZeroQueue/
 
+Stand-alone phone apps (full screen, can be added to the home screen):
+- Customer: https://sidrat00.github.io/ZeroQueue/customer/
+- Shop: https://sidrat00.github.io/ZeroQueue/shop/
+
+The prototype has no server, so the two apps share jobs only inside the **same browser** (for example two tabs on one laptop). Two different phones do not see each other's jobs; a real build would add a backend for that.
+
 <!-- The product name is a working name. Change it in src/config.js. -->
 
 ## The problem
