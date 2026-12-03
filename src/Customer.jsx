@@ -32,8 +32,10 @@ export default function Customer() {
     const shop = getState().shops.find((s) => s.id === j.shopId)?.name
     if (j.status === 'summary') return { title: shop, text: 'Your job summary is ready. Tap to check and approve it.', icon: 'receipt' }
     if (j.status === 'undone') return { title: shop, text: `The shop sent your job back: ${j.undoReason}`, icon: 'undo', color: 'var(--red)' }
-    if (j.status === 'printed') return { title: shop, text: 'Printed and ready at the counter. Tap to pay.', icon: 'printer' }
-    if (j.status === 'paid') return { title: shop, text: `Payment of ${taka(j.price)} confirmed. Receipt saved.`, icon: 'check' }
+    if (j.status === 'approved' && j.paidAt) return { title: shop, text: `Payment of ${taka(j.price)} received. Printing now.`, icon: 'printer' }
+    if (j.status === 'approved' && j.bkashNo && !j.paymentChoice) return { title: shop, text: `bKash number sent: ${j.bkashNo}. Tap to pay ${taka(j.price)}.`, icon: 'cash', color: '#e2136e' }
+    if (j.status === 'printed') return { title: shop, text: 'Printed and ready at the counter.', icon: 'printer' }
+    if (j.status === 'paid') return { title: shop, text: 'Printed. Collect it at the counter. Receipt saved.', icon: 'check' }
     return null
   }, [])
   const [banner, setBanner] = useJobWatcher(mine, describe)
@@ -649,9 +651,8 @@ function JobView({ cur, back, go }) {
   const [pay, setPay] = useState(null)
   const [txn, setTxn] = useState('')
   const [stars, setStars] = useState(0)
-  const bal = useStore((s) => s.bkashBalance ?? 500)
-  const [checking, setChecking] = useState(false)
-  const openBkash = () => { setPay('bkash'); setChecking(true); setTimeout(() => setChecking(false), 900) }
+  const [copied, setCopied] = useState(false)
+  const copyNo = (n) => { navigator.clipboard?.writeText(n.replace(/\D/g, '')).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 2000) }
   if (!job) return null
   const gone = fileGone(job)
   return (
@@ -696,55 +697,57 @@ function JobView({ cur, back, go }) {
               <dt>Paper</dt><dd>{job.quote?.sheets} sheets</dd>
               <dt>Price</dt><dd style={{ fontSize: 17 }}>{taka(job.price)}</dd>
             </dl>
-            <button className="btn" onClick={() => updateJob(job.id, { status: 'approved' }, 'Customer approved the summary')}><I n="check" s={17} /> OK, print it</button>
+            <button className="btn" onClick={() => updateJob(job.id, { status: 'approved' }, 'Customer approved the summary')}><I n="check" s={17} /> Looks right, go to payment</button>
             <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => go('configure', { fileId: job.fileId, jobId: job.id })}>Change something</button>
           </div>
         )}
 
-        {job.status === 'approved' && <Alert tone="green" icon="printer">You approved it. The shop is printing now.</Alert>}
+        {job.status === 'approved' && job.paidAt && <Alert tone="green" icon="printer">Payment received. The shop is printing your file now.</Alert>}
+
+        {job.status === 'approved' && !job.paidAt && (
+          <div className="card">
+            <h4 style={{ marginBottom: 4 }}>Pay {taka(job.price)} first</h4>
+            <p className="small muted" style={{ marginBottom: 10 }}>You checked your file and approved it. The shop prints as soon as your payment arrives.</p>
+            {!job.payReq && !job.paymentChoice && (
+              <div className="btns">
+                <button className="btn ghost" onClick={() => updateJob(job.id, { paymentChoice: 'cash' }, 'Customer will pay cash at the counter')}><I n="cash" s={17} /> Cash at counter</button>
+                <button className="btn bkash" onClick={() => updateJob(job.id, { payReq: 'bkash' }, 'Customer asked for the shop’s bKash number')}>Get bKash number</button>
+              </div>
+            )}
+            {job.payReq === 'bkash' && !job.bkashNo && (
+              <>
+                <div className="card flat bk-wait"><span className="spin" /> Asked {shop.name.split(' ')[0]} for their bKash number. It will appear here.</div>
+                <button className="btn ghost sm" onClick={() => updateJob(job.id, { payReq: null }, 'Customer chose another way to pay')}>Pay another way</button>
+              </>
+            )}
+            {job.bkashNo && job.paymentChoice !== 'cash' && !job.paymentChoice && (
+              <div className="card flat bk-pay">
+                <div className="small muted">{shop.name.split(' ')[0]}’s bKash number</div>
+                <div className="between" style={{ gap: 8 }}>
+                  <div className="price-big" style={{ fontSize: 24, color: '#e2136e' }}>{job.bkashNo}</div>
+                  <button className="btn ghost sm" onClick={() => copyNo(job.bkashNo)}>{copied ? 'Copied' : 'Copy'}</button>
+                </div>
+                <ol className="bk-steps small">
+                  <li>Open your bKash app and choose <b>Send Money</b>.</li>
+                  <li>Paste this number and send <b>{taka(job.price)}</b>. Write <b>{job.code}</b> as the reference.</li>
+                  <li>Come back and type the Transaction ID (TrxID) from bKash.</li>
+                </ol>
+                <label className="field" style={{ marginTop: 6 }}><span>bKash Transaction ID</span><input className="input" placeholder="e.g. 9BK7Q2LX1M" value={txn} onChange={(e) => setTxn(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></label>
+                <div className="btns">
+                  <button className="btn ghost sm" onClick={() => setTxn('9' + Math.random().toString(36).slice(2, 11).toUpperCase())}>Fill demo ID</button>
+                  <button className="btn bkash sm" disabled={txn.length < 8} onClick={() => updateJob(job.id, { paymentChoice: 'bkash', txn }, `Customer paid by bKash (${txn})`)}>I’ve paid</button>
+                </div>
+              </div>
+            )}
+            {job.paymentChoice && <Alert tone="blue" icon="clock">{job.paymentChoice === 'cash' ? `Pay ${taka(job.price)} cash at the counter. The shop prints after it gets the cash.` : `bKash payment sent (TrxID ${job.txn}). Waiting for the shop to check it. Then it prints.`}</Alert>}
+            {job.paymentChoice === 'cash' && <button className="btn ghost sm" style={{ marginTop: 6 }} onClick={() => updateJob(job.id, { paymentChoice: null }, 'Customer chose another way to pay')}>Pay by bKash instead</button>}
+          </div>
+        )}
 
         {job.status === 'printed' && (
           <div className="card">
             <Alert tone="green" icon="printer">Printed. Collect it at the counter.</Alert>
-            {!job.paymentChoice ? (
-              <>
-                <h4>How will you pay {taka(job.price)}?</h4>
-                {!pay && <div className="btns"><button className="btn ghost" onClick={() => updateJob(job.id, { paymentChoice: 'cash' }, 'Customer will pay cash')}><I n="cash" s={17} /> Cash</button><button className="btn bkash" onClick={openBkash}>bKash</button></div>}
-                {pay === 'bkash' && checking && <div className="card flat bk-bal"><span className="spin" /> Checking your bKash balance…</div>}
-                {pay === 'bkash' && !checking && (
-                  <div className={'card flat bk-bal' + (bal < job.price ? ' low' : '')}>
-                    <div className="between"><span className="small muted">Your bKash balance</span><span className="demo-tag">DEMO</span></div>
-                    <div className="price-big" style={{ fontSize: 26, color: bal < job.price ? '#b42318' : '#e2136e' }}>{taka(bal)}</div>
-                    {bal >= job.price
-                      ? <div className="small">Enough to pay {taka(job.price)}. You will have <b>{taka(bal - job.price)}</b> left.</div>
-                      : <div className="small">Not enough for {taka(job.price)}. You need <b>{taka(job.price - bal)}</b> more.</div>}
-                    <div className="bk-demo tiny"><span className="muted">Try:</span>
-                      <button className={bal >= job.price ? 'on' : ''} onClick={() => setState({ bkashBalance: 500 })}>Enough balance</button>
-                      <button className={bal < job.price ? 'on' : ''} onClick={() => setState({ bkashBalance: Math.max(0, Math.round(job.price * 0.4)) })}>Low balance</button>
-                    </div>
-                  </div>
-                )}
-                {pay === 'bkash' && !checking && bal < job.price && (
-                  <>
-                    <button className="btn" onClick={() => updateJob(job.id, { paymentChoice: 'cash' }, 'Customer will pay cash (bKash balance too low)')}><I n="cash" s={17} /> Pay {taka(job.price)} in cash at the counter</button>
-                    <p className="tiny muted" style={{ margin: '8px 2px' }}>No cash with you? Add money in your bKash app, then tap Check again.</p>
-                    <div className="btns"><button className="btn ghost sm" onClick={openBkash}>Check again</button><button className="btn ghost sm" onClick={() => setPay(null)}>Back</button></div>
-                  </>
-                )}
-                {pay === 'bkash' && !checking && bal >= job.price && (
-                  <div className="card flat" style={{ background: '#fff5fa' }}>
-                    <div className="small muted">Send money to</div>
-                    <div className="price-big" style={{ fontSize: 22, color: '#e2136e' }}>{shop.bkash}</div>
-                    <div className="small">Amount: <b>{taka(job.price)}</b> · Reference: <b>{job.code}</b></div>
-                    <label className="field" style={{ marginTop: 10 }}><span>bKash transaction ID</span><input className="input" placeholder="e.g. 9BK7Q2LX1M" value={txn} onChange={(e) => setTxn(e.target.value.toUpperCase())} /></label>
-                    <div className="btns">
-                      <button className="btn ghost sm" onClick={() => setTxn('9' + Math.random().toString(36).slice(2, 11).toUpperCase())}>Fill demo ID</button>
-                      <button className="btn bkash sm" disabled={txn.length < 8} onClick={() => { setState({ bkashBalance: bal - job.price }); updateJob(job.id, { paymentChoice: 'bkash', txn }, `Customer paid by bKash (${txn})`) }}>I've paid</button>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : <Alert tone="blue" icon="clock">{job.paymentChoice === 'cash' ? 'Pay cash at the counter.' : `bKash sent (${job.txn}).`} Waiting for the shop to confirm.</Alert>}
+            {job.paymentChoice && <Alert tone="blue" icon="clock">Waiting for the shop to confirm your payment.</Alert>}
           </div>
         )}
 

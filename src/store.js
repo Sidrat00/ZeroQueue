@@ -110,7 +110,7 @@ export const STATUS = {
   sent: { label: 'Waiting for shop', tone: 'amber' },
   undone: { label: 'Returned by shop', tone: 'red' },
   summary: { label: 'Approve summary', tone: 'blue' },
-  approved: { label: 'Approved, ready to print', tone: 'blue' },
+  approved: { label: 'Approved: pay, then print', tone: 'blue' },
   printed: { label: 'Printed, ready to pay', tone: 'green' },
   paid: { label: 'Done', tone: 'gray' },
   cancelled: { label: 'Cancelled', tone: 'gray' },

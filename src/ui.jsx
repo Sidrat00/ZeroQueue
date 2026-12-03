@@ -190,7 +190,7 @@ export function useJobWatcher(jobs, describe) {
   const prev = useRef(null)
   const [banner, setBanner] = useState(null)
   useEffect(() => {
-    const map = Object.fromEntries(jobs.map((j) => [j.id, j.status + (j.paymentChoice || '')]))
+    const map = Object.fromEntries(jobs.map((j) => [j.id, j.status + (j.paymentChoice || '') + (j.payReq ? ':req' : '') + (j.bkashNo ? ':no' : '') + (j.paidAt ? ':paid' : '')]))
     if (prev.current) {
       for (const j of jobs) {
         if (prev.current[j.id] !== map[j.id]) {

@@ -19,8 +19,8 @@ function Guide() {
     [s.files.some((f) => f.kind === 'scan') || s.files.some((f) => f.kind === 'upload'), <><b>Scan or upload</b> a file. The app cleans, checks and names it.</>],
     [mine.length > 0, <><b>Pick settings</b>, see the exact price, and send it to the shop.</>],
     [mine.some((j) => ['approved', 'printed', 'paid'].includes(j.status)), <><b>Two-sided confirm.</b> Shop sends a summary, customer taps OK.</>],
-    [mine.some((j) => ['printed', 'paid'].includes(j.status)), <><b>Print</b> from the shop's phone over its Wi-Fi. No PC.</>],
-    [mine.some((j) => j.status === 'paid'), <><b>Pay</b> by cash or bKash. The ledger updates itself.</>],
+    [mine.some((j) => j.paidAt), <><b>Pay first:</b> ask for the shop's bKash number, pay in bKash, type the TrxID. Or pay cash.</>],
+    [mine.some((j) => j.status === 'paid'), <><b>Print</b> from the shop's phone over its Wi-Fi, only after payment. The ledger updates itself.</>],
     [mine.some((j) => j.status === 'paid' && fileGone(j)), <><b>Auto-delete.</b> Use “Skip 24 hours” or delete now. Only the receipt stays.</>],
     [s.files.some((f) => f.kind === 'cv' || f.kind === 'booth'), <><b>Have fun:</b> make a photobooth strip or a CV and print it.</>],
   ]

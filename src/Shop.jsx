@@ -10,7 +10,7 @@ import { useT, useLang, setLang, bnNum } from './i18n'
 
 const SHOP_STATUS = {
   sent: ['New: check and send summary', 'amber'], summary: ['Waiting for customer OK', 'blue'], undone: ['Sent back to customer', 'red'],
-  approved: ['Customer OK: print now', 'green'], printed: ['Printed: take payment', 'amber'], paid: ['Paid', 'gray'], cancelled: ['Cancelled', 'gray'],
+  approved: ['Customer OK: payment first', 'green'], printed: ['Printed: take payment', 'amber'], paid: ['Paid and printed', 'gray'], cancelled: ['Cancelled', 'gray'],
 }
 const ShopPill = ({ s }) => { const t = useT('shop'); return <span className={'pill ' + SHOP_STATUS[s][1]}>{t(SHOP_STATUS[s][0])}</span> }
 
@@ -22,7 +22,10 @@ export default function Shop() {
   const describe = useCallback((j, prev) => {
     const who = `${j.customer.name} ${maskPhone(j.customer.phone)}`
     if (j.status === 'sent') return { title: prev?.startsWith('undone') ? 'Job resent' : 'New print job', text: `${who} sent “${j.file.name}” · ${taka(j.price)}`, icon: 'printer' }
-    if (j.status === 'approved') return { title: 'Customer approved', text: `${who} said OK. You can print now.`, icon: 'check', color: 'var(--green)' }
+    if (j.status === 'approved' && j.paidAt) return { title: 'Paid', text: `${who} has paid ${taka(j.price)}. You can print now.`, icon: 'printer', color: 'var(--green)' }
+    if (j.status === 'approved' && j.paymentChoice) return { title: 'Payment', text: j.paymentChoice === 'bkash' ? `${who} sent ${taka(j.price)} by bKash (${j.txn}). Check your bKash app and confirm.` : `${who} will pay ${taka(j.price)} cash at the counter.`, icon: 'cash', color: j.paymentChoice === 'bkash' ? '#e2136e' : undefined }
+    if (j.status === 'approved' && j.payReq === 'bkash' && !j.bkashNo) return { title: 'bKash number requested', text: `${who} wants to pay ${taka(j.price)} by bKash. Send your bKash number.`, icon: 'cash', color: '#e2136e' }
+    if (j.status === 'approved' && !prev?.startsWith('approved')) return { title: 'Customer approved', text: `${who} said OK. They pay first, then you print.`, icon: 'check', color: 'var(--green)' }
     if (j.status === 'printed' && j.paymentChoice) return { title: 'Payment', text: j.paymentChoice === 'bkash' ? `${who} sent ${taka(j.price)} by bKash (${j.txn}). Check and confirm.` : `${who} will pay ${taka(j.price)} cash.`, icon: 'cash', color: j.paymentChoice === 'bkash' ? '#e2136e' : undefined }
     if (j.status === 'cancelled') return { title: 'Job cancelled', text: `${who} cancelled “${j.file.name}”.`, icon: 'x', color: 'var(--red)' }
     return null
@@ -46,7 +49,7 @@ export default function Shop() {
   if (!shopUser) return <Phone shop guest banner={shopSms && { title: 'Messages · now', text: `Demo SMS: your ${APP_NAME} shop code is ${shopSms}. Don't share it with anyone.`, icon: 'msg', color: '#34c759' }}><Login side="shop" /></Phone>
   const nav = [['queue', 'queue', 'Queue'], ['ledger', 'ledger', 'Ledger'], ['settings', 'gear', 'Shop'], ['profile', 'user', 'Profile']]
   const openJob = open && mine.find((j) => j.id === open)
-  const focus = openJob?.status === 'approved' // print view: only this file on screen
+  const focus = openJob?.status === 'approved' && !!openJob.paidAt // print view: only this file on screen
   return (
     <Phone shop banner={focus ? null : banner} onBanner={() => { if (banner?.jobId) { setTab('queue'); setOpen(banner.jobId) } else if (banner?.visit) { setTab('queue'); setOpen(null) } setBanner(null) }}>
       {open ? <JobDetail id={open} onBack={() => setOpen(null)} /> : tab === 'queue' ? <Queue onOpen={setOpen} /> : tab === 'ledger' ? <Ledger /> : tab === 'profile' ? <ShopProfile /> : <Settings />}
@@ -158,11 +161,13 @@ function JobDetail({ id, onBack }) {
     setPrinting(true)
     setTimeout(() => {
       const t = now()
-      updateJob(job.id, { status: 'printed', printedAt: t, fileExpiresAt: t + 24 * 3600e3 }, `Printed on ${shop.printer.split(' via')[0]}`)
+      // paid first, so printing finishes the job
+      updateJob(job.id, { status: 'paid', printedAt: t, fileExpiresAt: t + 24 * 3600e3, customer: { ...job.customer, photo: null } }, `Printed on ${shop.printer.split(' via')[0]}`)
+      endConnections((c) => c.shopId === SHOP_ID && c.customer.phone === job.customer.phone, 'paid')
       setPrinting(false)
     }, 2600)
   }
-  if (job.status === 'approved') return <PrintView job={job} shop={shop} printing={printing} onPrint={print} onBack={onBack} />
+  if (job.status === 'approved' && job.paidAt) return <PrintView job={job} shop={shop} printing={printing} onPrint={print} onBack={onBack} />
   return (
     <>
       <AppBar onBack={onBack}>
@@ -204,12 +209,7 @@ function JobDetail({ id, onBack }) {
         )}
         {job.status === 'summary' && <Alert tone="blue" icon="clock">Summary sent. Waiting for the customer to tap OK. Nothing prints before that.</Alert>}
         {job.status === 'undone' && <Alert tone="red" icon="undo">Sent back: {job.undoReason}</Alert>}
-        {job.status === 'approved' && !printing && (
-          <>
-            <Alert tone="green" icon="check">Customer approved the summary. Both sides have confirmed.</Alert>
-            <button className="btn shop" onClick={print}><I n="printer" s={17} /> Approve and print</button>
-          </>
-        )}
+        {job.status === 'approved' && !job.paidAt && <PayFirst job={job} shop={shop} />}
         {printing && (
           <div className="printer">
             <div className="pr-body"><div className="pr-light" /></div>
@@ -326,6 +326,48 @@ function Settings() {
   )
 }
 
+// Customer pays before anything prints. bKash: customer asks, shop sends its number,
+// customer pays in the bKash app and enters the TrxID, shop checks and confirms.
+function PayFirst({ job, shop }) {
+  const [no, setNo] = useState(shop.bkash || shop.phone || '')
+  const confirm = (method) => updateJob(job.id, { paidAt: now(), payment: method }, `Payment received (${method === 'bkash' ? 'bKash ' + (job.txn || '') : 'cash'}). Ready to print`)
+  return (
+    <div className="card">
+      <h4>Payment first · {taka(job.price)}</h4>
+      <Alert tone="green" icon="check">Customer approved the summary. Print only after the payment is in.</Alert>
+      {job.payReq === 'bkash' && !job.bkashNo && (
+        <>
+          <p className="small" style={{ margin: '4px 0 8px' }}>The customer asked for your bKash number.</p>
+          <label className="field"><span>Your bKash number</span><input className="input" inputMode="tel" value={no} onChange={(e) => setNo(e.target.value)} /></label>
+          <button className="btn bkash" disabled={no.replace(/\D/g, '').length < 11} onClick={() => updateJob(job.id, { bkashNo: no.trim() }, 'Shop sent its bKash number')}><I n="send" s={16} /> Send my bKash number</button>
+        </>
+      )}
+      {job.bkashNo && !job.paymentChoice && <Alert tone="blue" icon="clock">bKash number {job.bkashNo} sent. Waiting for the customer to pay {taka(job.price)}.</Alert>}
+      {job.paymentChoice === 'bkash' && (
+        <>
+          <Alert tone="blue" icon="info">Customer says they sent {taka(job.price)} to {job.bkashNo}. TrxID <b>{job.txn}</b>. Check it in your bKash app.</Alert>
+          <div className="btns">
+            <button className="btn ghost sm" onClick={() => updateJob(job.id, { paymentChoice: null, txn: null }, 'Shop could not find the bKash payment')}>Not received</button>
+            <button className="btn shop sm" onClick={() => confirm('bkash')}><I n="check" s={15} /> Received</button>
+          </div>
+        </>
+      )}
+      {job.paymentChoice === 'cash' && (
+        <>
+          <Alert tone="blue" icon="info">Customer will pay {taka(job.price)} cash at the counter.</Alert>
+          <button className="btn shop" onClick={() => confirm('cash')}><I n="check" s={16} /> Cash received</button>
+        </>
+      )}
+      {!job.payReq && !job.paymentChoice && (
+        <>
+          <p className="small muted" style={{ margin: '4px 0 8px' }}>Waiting for the customer to choose bKash or cash.</p>
+          <button className="btn ghost sm" onClick={() => confirm('cash')}>Customer paid cash at the counter</button>
+        </>
+      )}
+    </div>
+  )
+}
+
 function PrintView({ job, shop, printing, onPrint, onBack }) {
   const t = useT('shop')
   const gone = fileGone(job)
@@ -351,7 +393,7 @@ function PrintView({ job, shop, printing, onPrint, onBack }) {
           </div>
         ) : (
           <>
-            <Alert tone="green" icon="check">Customer approved the summary. Both sides have confirmed.</Alert>
+            <Alert tone="green" icon="check">Paid by {job.payment === 'bkash' ? `bKash (${job.txn})` : 'cash'}. Both sides have confirmed.</Alert>
             <button className="btn shop" onClick={onPrint}><I n="printer" s={17} /> {t('Approve and print')}</button>
             <button className="btn ghost" style={{ marginTop: 8 }} onClick={onBack}>{t('Exit print view')}</button>
           </>
