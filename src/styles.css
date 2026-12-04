@@ -781,3 +781,10 @@ body.app-only .build-tag{bottom:auto;top:2px}
 .bk-wait{display:flex;gap:8px;align-items:center;font-size:13px;background:#fff5fa;margin-bottom:8px}
 .bk-pay{background:#fff5fa}
 .bk-steps{margin:8px 0 4px 18px;padding:0;display:flex;flex-direction:column;gap:4px}
+
+/* the page feeds out of the printer's front output slot (in front of the body), not from behind it */
+.intro-paper-clip{z-index:3;width:156px;height:200px;margin-top:-35px}
+.intro-paper{height:190px;padding:0 6px}
+.intro-sub{font-size:6.6px;letter-spacing:.06em}
+.intro-paper-clip::before{content:'';position:absolute;left:0;right:0;top:0;height:10px;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,0))}
+.intro.falling .intro-paper-clip::before,.intro.slide .intro-paper-clip::before{display:none}

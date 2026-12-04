@@ -70,7 +70,7 @@ function Intro({ shop, stage, onTap }) {
           <rect x="52" y="6" width="96" height="34" rx="6" fill={`url(#ct${id})`} />
           <rect x="10" y="32" width="180" height="70" rx="16" fill={`url(#cb${id})`} />
           <rect x="10" y="32" width="180" height="70" rx="16" fill="none" stroke="rgba(255,255,255,.7)" strokeWidth="1.5" />
-          <rect x="34" y="84" width="132" height="8" rx="4" fill="#15181b" />
+          <rect x="22" y="82" width="156" height="10" rx="5" fill="#15181b" />
           <circle cx="166" cy="50" r="4.5" fill="#7fe0a8" className="intro-led" />
         </svg>
       </button>

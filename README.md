@@ -49,7 +49,7 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 - **Exact price**, calculated from the shop's own rates, before sending
 - First-contact check with a new shop (name and number must match)
 - Approve the shop's summary, or edit and resend if the shop pressed Undo
-- **Pay first, then print.** After checking the preview and approving, the customer taps *Get bKash number*; the shopkeeper sends their bKash number; the customer copies it, pays in their own bKash app and types the TrxID. The shop checks it in its bKash app and only then prints. Cash at the counter works the same way: the shop prints after the cash is in. The app never sees or shows anyone's bKash balance
+- **Pay first, then print.** After checking the preview and approving, the customer copies the shop's bKash number (it is on the shop's profile and on the payment card), pays in their own bKash app and types the TrxID. The shop checks it in its bKash app and only then prints. Cash at the counter works the same way: the shop prints after the cash is in. The app never sees or shows anyone's bKash balance
 - Receipt, history across all shops, rating (only after a completed job), delete the file early, print again
 - **Scan cleanup (classic image processing)** that finds the page in a crooked phone photo, straightens it, crops it and whitens the background
 - **CV maker (template-based)** in English or **বাংলা**
@@ -68,8 +68,8 @@ The page shows two phones side by side, sharing live data. On a phone screen you
 ### 2-minute demo script
 1. Sign in on the customer phone. Tap **Scan a page** and try the sample crooked photo.
 2. **Upload file**, pick *Biology notes*, skip the blank page, and send it to Rahman Photocopy.
-3. On the shop phone: open the job and tap **Send summary**. On the customer phone tap **Looks right, go to payment**, then **Get bKash number**.
-4. On the shop phone tap **Send my bKash number**. On the customer phone copy it, tap **Fill demo ID** and **I've paid**. On the shop phone tap **Received**, then **Approve and print**. Check the **Ledger**.
+3. On the shop phone: open the job and tap **Send summary**. On the customer phone tap **Looks right, go to payment**.
+4. On the customer phone copy the shop's bKash number, tap **Fill demo ID** and **I've paid**. On the shop phone tap **Received**, then **Approve and print**. Check the **Ledger**.
 5. Click **Skip 24 hours** to show the file gone from the shop, with only the receipt left.
 6. **Make a CV** in বাংলা and print it.
 

@@ -24,7 +24,6 @@ export default function Shop() {
     if (j.status === 'sent') return { title: prev?.startsWith('undone') ? 'Job resent' : 'New print job', text: `${who} sent “${j.file.name}” · ${taka(j.price)}`, icon: 'printer' }
     if (j.status === 'approved' && j.paidAt) return { title: 'Paid', text: `${who} has paid ${taka(j.price)}. You can print now.`, icon: 'printer', color: 'var(--green)' }
     if (j.status === 'approved' && j.paymentChoice) return { title: 'Payment', text: j.paymentChoice === 'bkash' ? `${who} sent ${taka(j.price)} by bKash (${j.txn}). Check your bKash app and confirm.` : `${who} will pay ${taka(j.price)} cash at the counter.`, icon: 'cash', color: j.paymentChoice === 'bkash' ? '#e2136e' : undefined }
-    if (j.status === 'approved' && j.payReq === 'bkash' && !j.bkashNo) return { title: 'bKash number requested', text: `${who} wants to pay ${taka(j.price)} by bKash. Send your bKash number.`, icon: 'cash', color: '#e2136e' }
     if (j.status === 'approved' && !prev?.startsWith('approved')) return { title: 'Customer approved', text: `${who} said OK. They pay first, then you print.`, icon: 'check', color: 'var(--green)' }
     if (j.status === 'printed' && j.paymentChoice) return { title: 'Payment', text: j.paymentChoice === 'bkash' ? `${who} sent ${taka(j.price)} by bKash (${j.txn}). Check and confirm.` : `${who} will pay ${taka(j.price)} cash.`, icon: 'cash', color: j.paymentChoice === 'bkash' ? '#e2136e' : undefined }
     if (j.status === 'cancelled') return { title: 'Job cancelled', text: `${who} cancelled “${j.file.name}”.`, icon: 'x', color: 'var(--red)' }
@@ -326,26 +325,16 @@ function Settings() {
   )
 }
 
-// Customer pays before anything prints. bKash: customer asks, shop sends its number,
-// customer pays in the bKash app and enters the TrxID, shop checks and confirms.
+// Customer pays before anything prints. bKash: customer copies the bKash number from the shop profile, pays in the bKash app and enters the TrxID, shop checks and confirms.
 function PayFirst({ job, shop }) {
-  const [no, setNo] = useState(shop.bkash || shop.phone || '')
   const confirm = (method) => updateJob(job.id, { paidAt: now(), payment: method }, `Payment received (${method === 'bkash' ? 'bKash ' + (job.txn || '') : 'cash'}). Ready to print`)
   return (
     <div className="card">
       <h4>Payment first · {taka(job.price)}</h4>
       <Alert tone="green" icon="check">Customer approved the summary. Print only after the payment is in.</Alert>
-      {job.payReq === 'bkash' && !job.bkashNo && (
-        <>
-          <p className="small" style={{ margin: '4px 0 8px' }}>The customer asked for your bKash number.</p>
-          <label className="field"><span>Your bKash number</span><input className="input" inputMode="tel" value={no} onChange={(e) => setNo(e.target.value)} /></label>
-          <button className="btn bkash" disabled={no.replace(/\D/g, '').length < 11} onClick={() => updateJob(job.id, { bkashNo: no.trim() }, 'Shop sent its bKash number')}><I n="send" s={16} /> Send my bKash number</button>
-        </>
-      )}
-      {job.bkashNo && !job.paymentChoice && <Alert tone="blue" icon="clock">bKash number {job.bkashNo} sent. Waiting for the customer to pay {taka(job.price)}.</Alert>}
       {job.paymentChoice === 'bkash' && (
         <>
-          <Alert tone="blue" icon="info">Customer says they sent {taka(job.price)} to {job.bkashNo}. TrxID <b>{job.txn}</b>. Check it in your bKash app.</Alert>
+          <Alert tone="blue" icon="info">Customer says they sent {taka(job.price)} to your bKash {job.bkashNo || shop.bkash}. TrxID <b>{job.txn}</b>. Check it in your bKash app.</Alert>
           <div className="btns">
             <button className="btn ghost sm" onClick={() => updateJob(job.id, { paymentChoice: null, txn: null }, 'Shop could not find the bKash payment')}>Not received</button>
             <button className="btn shop sm" onClick={() => confirm('bkash')}><I n="check" s={15} /> Received</button>
@@ -358,9 +347,9 @@ function PayFirst({ job, shop }) {
           <button className="btn shop" onClick={() => confirm('cash')}><I n="check" s={16} /> Cash received</button>
         </>
       )}
-      {!job.payReq && !job.paymentChoice && (
+      {!job.paymentChoice && (
         <>
-          <p className="small muted" style={{ margin: '4px 0 8px' }}>Waiting for the customer to choose bKash or cash.</p>
+          <p className="small muted" style={{ margin: '4px 0 8px' }}>Waiting for the customer to pay to your bKash {shop.bkash || shop.phone} (from your profile) or in cash.</p>
           <button className="btn ghost sm" onClick={() => confirm('cash')}>Customer paid cash at the counter</button>
         </>
       )}
@@ -442,8 +431,9 @@ function ShopProfile() {
         <div className="card">
           <h4><I n="user" s={16} /> {t('Owner')}</h4>
           <label className="field"><span>{t('Name')}</span><input className="input" value={owner} onChange={(e) => upd({ owner: e.target.value })} /></label>
+          <label className="field"><span>{t('bKash number (customers copy this to pay)')}</span><input className="input" inputMode="tel" value={shop.bkash || ''} onChange={(e) => upd({ bkash: e.target.value })} /></label>
           <label className="field"><span>{t('Opening hours')}</span><input className="input" value={hours} onChange={(e) => upd({ hours: e.target.value })} /></label>
-          <dl className="kv"><dt>{t('Phone number')}</dt><dd>{shop.phone}</dd><dt>bKash</dt><dd>{shop.bkash}</dd><dt>{t('Address')}</dt><dd>{shop.address}</dd><dt>{t('Printer')}</dt><dd>{shop.printer}</dd></dl>
+          <dl className="kv"><dt>{t('Phone number')}</dt><dd>{shop.phone}</dd><dt>{t('Address')}</dt><dd>{shop.address}</dd><dt>{t('Printer')}</dt><dd>{shop.printer}</dd></dl>
         </div>
         <div className="card">
           <h4><I n="pin" s={16} /> {t('Shop location')}</h4>

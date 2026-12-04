@@ -33,7 +33,6 @@ export default function Customer() {
     if (j.status === 'summary') return { title: shop, text: 'Your job summary is ready. Tap to check and approve it.', icon: 'receipt' }
     if (j.status === 'undone') return { title: shop, text: `The shop sent your job back: ${j.undoReason}`, icon: 'undo', color: 'var(--red)' }
     if (j.status === 'approved' && j.paidAt) return { title: shop, text: `Payment of ${taka(j.price)} received. Printing now.`, icon: 'printer' }
-    if (j.status === 'approved' && j.bkashNo && !j.paymentChoice) return { title: shop, text: `bKash number sent: ${j.bkashNo}. Tap to pay ${taka(j.price)}.`, icon: 'cash', color: '#e2136e' }
     if (j.status === 'printed') return { title: shop, text: 'Printed and ready at the counter.', icon: 'printer' }
     if (j.status === 'paid') return { title: shop, text: 'Printed. Collect it at the counter. Receipt saved.', icon: 'check' }
     return null
@@ -412,6 +411,7 @@ function ShopSheet({ shop, onClose, onSend, onVisit }) {
         {shop.open && <button className="btn" style={{ marginBottom: 10 }} onClick={() => onVisit(visit ? visit.id : requestVisit(shop))}><I n="dir" s={16} /> {visit ? t('See my visit') : t('Ask to visit and get directions')}</button>}
         {!user?.photo && shop.open && !visit && <p className="tiny muted" style={{ margin: '-4px 2px 10px' }}>{t('Tip: add your photo in Profile so the shopkeeper can recognise you. It is optional.')}</p>}
         <NoDataHelp shop={shop} t={t} />
+        <BkashCard shop={shop} />
         <div className="card flat">
           <h4>Price list</h4>
           <dl className="kv">
@@ -708,24 +708,12 @@ function JobView({ cur, back, go }) {
           <div className="card">
             <h4 style={{ marginBottom: 4 }}>Pay {taka(job.price)} first</h4>
             <p className="small muted" style={{ marginBottom: 10 }}>You checked your file and approved it. The shop prints as soon as your payment arrives.</p>
-            {!job.payReq && !job.paymentChoice && (
-              <div className="btns">
-                <button className="btn ghost" onClick={() => updateJob(job.id, { paymentChoice: 'cash' }, 'Customer will pay cash at the counter')}><I n="cash" s={17} /> Cash at counter</button>
-                <button className="btn bkash" onClick={() => updateJob(job.id, { payReq: 'bkash' }, 'Customer asked for the shop’s bKash number')}>Get bKash number</button>
-              </div>
-            )}
-            {job.payReq === 'bkash' && !job.bkashNo && (
-              <>
-                <div className="card flat bk-wait"><span className="spin" /> Asked {shop.name.split(' ')[0]} for their bKash number. It will appear here.</div>
-                <button className="btn ghost sm" onClick={() => updateJob(job.id, { payReq: null }, 'Customer chose another way to pay')}>Pay another way</button>
-              </>
-            )}
-            {job.bkashNo && job.paymentChoice !== 'cash' && !job.paymentChoice && (
+            {!job.paymentChoice && (
               <div className="card flat bk-pay">
-                <div className="small muted">{shop.name.split(' ')[0]}’s bKash number</div>
+                <div className="small muted">bKash number from {shop.name.split(' ')[0]}’s shop profile</div>
                 <div className="between" style={{ gap: 8 }}>
-                  <div className="price-big" style={{ fontSize: 24, color: '#e2136e' }}>{job.bkashNo}</div>
-                  <button className="btn ghost sm" onClick={() => copyNo(job.bkashNo)}>{copied ? 'Copied' : 'Copy'}</button>
+                  <div className="price-big" style={{ fontSize: 24, color: '#e2136e' }}>{shop.bkash || shop.phone}</div>
+                  <button className="btn ghost sm" onClick={() => copyNo(shop.bkash || shop.phone)}>{copied ? 'Copied' : 'Copy'}</button>
                 </div>
                 <ol className="bk-steps small">
                   <li>Open your bKash app and choose <b>Send Money</b>.</li>
@@ -735,8 +723,9 @@ function JobView({ cur, back, go }) {
                 <label className="field" style={{ marginTop: 6 }}><span>bKash Transaction ID</span><input className="input" placeholder="e.g. 9BK7Q2LX1M" value={txn} onChange={(e) => setTxn(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></label>
                 <div className="btns">
                   <button className="btn ghost sm" onClick={() => setTxn('9' + Math.random().toString(36).slice(2, 11).toUpperCase())}>Fill demo ID</button>
-                  <button className="btn bkash sm" disabled={txn.length < 8} onClick={() => updateJob(job.id, { paymentChoice: 'bkash', txn }, `Customer paid by bKash (${txn})`)}>I’ve paid</button>
+                  <button className="btn bkash sm" disabled={txn.length < 8} onClick={() => updateJob(job.id, { paymentChoice: 'bkash', txn, bkashNo: shop.bkash || shop.phone }, `Customer paid by bKash (${txn})`)}>I’ve paid</button>
                 </div>
+                <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => updateJob(job.id, { paymentChoice: 'cash' }, 'Customer will pay cash at the counter')}><I n="cash" s={15} /> Pay cash at the counter instead</button>
               </div>
             )}
             {job.paymentChoice && <Alert tone="blue" icon="clock">{job.paymentChoice === 'cash' ? `Pay ${taka(job.price)} cash at the counter. The shop prints after it gets the cash.` : `bKash payment sent (TrxID ${job.txn}). Waiting for the shop to check it. Then it prints.`}</Alert>}
@@ -1411,6 +1400,23 @@ function CVPaper({ cv }) {
       {cv.skills.length > 0 && <><h5>{h.skills}</h5><p>{cv.skills.join(' · ')}</p></>}
       {cv.languages.length > 0 && <><h5>{h.lang}</h5><p>{cv.languages.join(', ')}</p></>}
       <h5>{h.ref}</h5><p>{h.refText}</p>
+    </div>
+  )
+}
+
+// The shop's bKash number from its profile. Customers copy it and pay in their own bKash app.
+function BkashCard({ shop }) {
+  const [copied, setCopied] = useState(false)
+  const no = shop.bkash || shop.phone
+  if (!no) return null
+  return (
+    <div className="card flat">
+      <div className="small muted">bKash number (Send Money)</div>
+      <div className="between" style={{ gap: 8 }}>
+        <div className="bold" style={{ fontSize: 20, color: '#e2136e' }}>{no}</div>
+        <button className="btn ghost sm" onClick={() => { navigator.clipboard?.writeText(no.replace(/\D/g, '')).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 2000) }}>{copied ? 'Copied' : 'Copy'}</button>
+      </div>
+      <p className="tiny muted" style={{ marginTop: 4 }}>Pay first: after you approve your job summary, send the amount from your bKash app and type the TrxID. The shop prints once it has checked the payment.</p>
     </div>
   )
 }
